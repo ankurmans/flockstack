@@ -152,7 +152,10 @@ export async function createDnsRecord(zoneId, input) {
 	const records = listRecords(zoneId);
 	const same = records.find((item) => item.type === input.type && item.name === input.name && item.content === input.content);
 	if (same) return { ...same, existed: true };
-	if (records.some((item) => item.name === input.name && (item.type === "CNAME" || input.type === "CNAME"))) {
+	const addressTypes = ["A", "AAAA", "CNAME"];
+	if (addressTypes.includes(input.type) && records.some((item) =>
+		item.name === input.name && addressTypes.includes(item.type) && (item.type === "CNAME" || input.type === "CNAME")
+	)) {
 		throw cloudflareError(400, 81053, "An A, AAAA, or CNAME record with that host already exists.");
 	}
 	const item = { id: `dns_${++nextId}`, ...input };

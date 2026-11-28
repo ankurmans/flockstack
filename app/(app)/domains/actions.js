@@ -14,6 +14,7 @@ export async function addDomainAction(_state, formData) {
 		domain: String(formData.get("domain") ?? ""),
 		archiveHost: String(formData.get("archiveHost") ?? ""),
 		sendingOnly: formData.get("sendingOnly") === "on",
+		redirectWww: formData.get("redirectWww") === "on",
 	});
 	revalidatePath("/domains");
 	return failure ? toDomainError(failure, "Adding the domain") : { ok: true, domain: output.domain };
@@ -45,4 +46,11 @@ export async function switchToDomainAction(_state, formData) {
 	});
 	revalidatePath("/domains");
 	return failure ? toFormError(failure) : { ok: true, fromEmail: output.fromEmail };
+}
+
+
+export async function changeApexWebsiteAction(input) {
+	const { output, failure } = await runDashboardAction("set_apex_website", input);
+	revalidatePath("/domains");
+	return failure ? toDomainError(failure, "Updating the website") : { ok: true, website: output.apexWebsite };
 }

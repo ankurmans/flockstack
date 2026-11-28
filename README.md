@@ -140,9 +140,9 @@ The EU Worker starts from nothing: `wrangler secret put <NAME> --env eu` for eac
 
 ## Domains on Cloudflare (FlockStack Cloud)
 
-On Cloudflare, a customer's archive subdomain (`news.example.com`) CNAMEd to FlockStack is refused by Cloudflare's cross-account CNAME block unless it is a [Cloudflare for SaaS](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/) custom hostname on the `flockstack.io` zone. With the variables below, FlockStack Cloud creates one for each archive subdomain when the domain is added and each time it's checked (`lib/custom-hostnames.js`, through `lib/cloudflare-api.js`, the only module that calls Cloudflare's API):
+On Cloudflare, a customer's archive subdomain (`news.example.com`) CNAMEd to FlockStack is refused by Cloudflare's cross-account CNAME block unless it is a [Cloudflare for SaaS](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/) custom hostname on the `flockstack.io` zone. With the variables below, FlockStack Cloud creates one for each custom website hostname when the domain is added and each time it's checked (`lib/custom-hostnames.js`, through `lib/cloudflare-api.js`, the only module that calls Cloudflare's API):
 
-- a **custom hostname** on the SaaS zone, with certificate validation over HTTP (Cloudflare completes it on its own once the customer's CNAME is in);
+- a **custom hostname** on the SaaS zone, with automatic HTTP certificate validation for subdomains or DNS TXT validation for the initial bare-domain certificate;
 - a **Worker route** `<hostname>/*` on that zone to this region's Worker, so a US account's hostnames are served by `flockstack` and an EU account's by `flockstack-eu`. A single `*/*` route couldn't send each hostname to its own region. A route to the other Worker marks a hostname as the other region's: the domain shows "Used by another FlockStack account" and nothing is created or removed;
 - the hostname's id, route and statuses on the Domain. **Check now** reads them: the archive step shows the CNAME to `ARCHIVE_CNAME_TARGET` plus any TXT records Cloudflare asks for, and the archive moves there only once Cloudflare reports the hostname active **and** its certificate active. A moved hostname or a validation that timed out is asked to validate again. Removing the domain, or the account's purge, deletes the route and the custom hostname; if Cloudflare fails, the domain stays until it's removed again.
 
@@ -156,6 +156,8 @@ On Cloudflare, a customer's archive subdomain (`news.example.com`) CNAMEd to Flo
 | `FLOCKSTACK_WORKER_NAME` | optional, `flockstack` from `FLOCKSTACK_REGION=us` | optional, `flockstack-eu` from `FLOCKSTACK_REGION=eu` |
 
 Each Worker sets its own `ARCHIVE_CNAME_TARGET`, so customers of each region CNAME to that region's name; the route, not the target, decides which Worker serves a hostname.
+
+For a bare newsletter address such as `https://example.com`, choose **Bare domain** in Domains. To move an existing website, use **Prepare bare domain** on its existing sending domain. Add the records shown, check website DNS, and make the bare domain primary after HTTPS works. The [bare-domain setup and migration guide](docs/APEX-WEBSITE.md) covers exact DNS records, API calls, old email links and rollback.
 
 **One-time setup, by the owner:**
 

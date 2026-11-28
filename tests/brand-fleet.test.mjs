@@ -217,3 +217,33 @@ test("bulk setup rejects an out-of-domain archive host before provisioning, even
 		assert.equal(await m.Domain.countDocuments({ accountId: owner.accountId, domain: "archive-bound.example.com" }), 0);
 	});
 });
+
+test("automatic bare-domain setup preserves apex mail records and refuses to replace existing website records", async () => {
+	const zoneId = "brand-apex-zone";
+	const config = {
+		CLOUDFLARE_API_TOKEN: "test-token",
+		CLOUDFLARE_SAAS_ZONE_ID: "saas-zone",
+		ARCHIVE_CNAME_TARGET: "sites.flockstack.io",
+		CLOUDFLARE_FLEET_ZONES: JSON.stringify([{ accountId: owner.accountId, domain: "example.net", zoneId }]),
+	};
+	await withEnv(config, async () => {
+		const mint = (record) => cloudflare.createDnsRecord(zoneId, { name: "example.net", ttl: 1, ...record });
+		const mx = await mint({ type: "MX", content: "mx.example.net", priority: 10 });
+		const txt = await mint({ type: "TXT", content: "v=spf1 -all" });
+		const web = await mint({ type: "A", content: "192.0.2.1" });
+		const run = async () => (await act(m, owner, "onboard_brand_domains", { domains: [{ domain: "example.net", archiveHost: "example.net" }] })).domains[0];
+
+		assert.match((await run()).error, /existing record/);
+		assert.equal(cloudflare.listRecords(zoneId).length, 3);
+		await cloudflare.deleteDnsRecord(zoneId, web.id);
+		const staged = await run();
+		assert.equal(staged.state, "pending", JSON.stringify(staged));
+		assert.deepEqual(cloudflare.listRecords(zoneId).filter(({ id }) => [mx.id, txt.id].includes(id)).map(({ type, content }) => [type, content]), [
+			["MX", mx.content], ["TXT", txt.content],
+		]);
+		const apex = cloudflare.listRecords(zoneId).find(({ type, name }) => type === "CNAME" && name === "example.net");
+		assert.equal(apex.content, "sites.flockstack.io");
+		assert.equal(apex.proxied, false);
+		assert.equal((await run()).error, null);
+	});
+});

@@ -5,7 +5,9 @@ import { isCertificateValidationRequest } from "./lib/certificate-validation.js"
 import { EDGE_CACHE_POLICIES, getEdgeCacheKind, serveWithEdgeCache } from "./lib/edge-cache.js";
 import { MOUNTED_RESPONSE_HEADER, MOUNTED_SLUG_RESPONSE_HEADER, MOUNT_HEADER, toMountedRequestUrl } from "./lib/mount-rules.js";
 import { getCookiePrefix } from "./lib/region.js";
+import { isBareDomainOrWww } from "./lib/root-domain.js";
 import { unavailableResponse } from "./lib/unavailable-response.js";
+import { WEBSITE_PROOF_HEADER } from "./lib/website-check-headers.js";
 import { hasSessionCookie, shouldForwardToWebsite } from "./lib/website-routing.js";
 
 export { BucketCachePurge, DOQueueHandler, DOShardedTagCache } from "./.open-next/worker.js";
@@ -46,6 +48,7 @@ async function fetchWebsite(website, request) {
 function withTiming(response, startedAt) {
 	if (response.status === 101 || response.webSocket) return response;
 	const copy = new Response(response.body, response);
+	if (!response.ok) copy.headers.delete(WEBSITE_PROOF_HEADER);
 	if (!copy.headers.has("x-served-by")) copy.headers.set("x-served-by", "app");
 	const timing = copy.headers.get("server-timing");
 	copy.headers.set("server-timing", `${timing ? `${timing}, ` : ""}app;dur=${Date.now() - startedAt}`);
@@ -116,7 +119,10 @@ export default {
 						hasAnalytics: Boolean(String(env.POSTHOG_KEY ?? "").trim()),
 					})
 				: null;
-		if (cacheKind) return withTiming(await serveWithEdgeCache({ request, env, ctx, cache: caches.default, render, policy: EDGE_CACHE_POLICIES[cacheKind] }), startedAt);
+		// A cached page at either custom website address could hide a cutover or rollback.
+		const changingWebsite = cacheKind === "archive" && env.CLOUDFLARE_SAAS_ZONE_ID &&
+			!url.hostname.endsWith(`.${env.SHARED_DOMAIN}`) && isBareDomainOrWww(url.hostname);
+		if (cacheKind && !changingWebsite) return withTiming(await serveWithEdgeCache({ request, env, ctx, cache: caches.default, render, policy: EDGE_CACHE_POLICIES[cacheKind] }), startedAt);
 		return withTiming(await withMount(await render(request), url), startedAt);
 	},
 
