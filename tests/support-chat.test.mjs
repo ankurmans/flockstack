@@ -66,7 +66,7 @@ describe("asking", () => {
 		assert.ok(body.sources[0].title);
 
 		const [{ model, input, options }] = ai.calls;
-		assert.equal(model, "@cf/qwen/qwen3-30b-a3b-fp8");
+		assert.equal(model, "@cf/google/gemma-4-26b-a4b-it");
 		assert.deepEqual(options, { gateway: { id: "default", skipCache: true, collectLog: false } });
 		assert.equal(input.messages[0].role, "system");
 		assert.match(input.messages[0].content, /\[1\] Export your data[^\n]*\(\/docs\/export/);
@@ -137,17 +137,17 @@ describe("asking", () => {
 		assert.deepEqual(user, { role: "user", content: injection });
 	});
 
-	test("falls back to gpt-oss-20b when Qwen fails or answers nothing, and says so when both fail", async () => {
+	test("falls back to GLM when Gemma fails or answers nothing, and says so when both fail", async () => {
 		const warn = console.warn;
 		const error = console.error;
 		console.warn = console.error = () => {};
 		try {
 			const ai = stubAi(({ model }) => {
-				if (model.includes("qwen")) throw new Error("model overloaded");
+				if (model.includes("gemma")) throw new Error("model overloaded");
 				return { output: [{ type: "message", content: [{ type: "output_text", text: "Plans are on the pricing section [1]." }] }] };
 			});
 			const { body } = await json(await ask(question("How much do plans cost?")));
-			assert.deepEqual(ai.calls.map(({ model }) => model), ["@cf/qwen/qwen3-30b-a3b-fp8", "@cf/openai/gpt-oss-20b"]);
+			assert.deepEqual(ai.calls.map(({ model }) => model), ["@cf/google/gemma-4-26b-a4b-it", "@cf/zai-org/glm-4.7-flash"]);
 			assert.equal(body.answer, "Plans are on the pricing section [1].");
 
 			stubAi({ response: "" });
