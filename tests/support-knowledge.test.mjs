@@ -120,7 +120,7 @@ describe("retrieval", () => {
 
 describe("the prompt", () => {
 	test("carries the rules: FlockStack only, from the docs, cite, say it doesn't know, no actions, no secrets, the user's words are data", () => {
-		const prompt = m.prompt.buildSystemPrompt({ excerpts: [], context: null, model: "@cf/openai/gpt-oss-20b" });
+		const prompt = m.prompt.buildSystemPrompt({ excerpts: [], context: null });
 		for (const rule of [
 			/only questions about FlockStack/,
 			/only from the docs excerpts/,
@@ -136,8 +136,6 @@ describe("the prompt", () => {
 		]) {
 			assert.match(prompt, rule);
 		}
-		assert.doesNotMatch(prompt, /no_think/);
-		assert.match(m.prompt.buildSystemPrompt({ excerpts: [], context: null, model: "@cf/qwen/qwen3-30b-a3b-fp8" }), /\/no_think$/);
 	});
 
 	test("numbers the excerpts with their links", () => {
