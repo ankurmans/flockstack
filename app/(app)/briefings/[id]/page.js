@@ -61,6 +61,7 @@ export default async function BriefingPage({ params }) {
 						key={`${briefing.reviewMode}-${briefing.autoSendDailyCap}`}
 						briefingId={briefing.id}
 						isOn={briefing.reviewMode === "send_if_checks_pass"}
+						isWebOnly={briefing.publishTo === "web"}
 						dailyCap={briefing.autoSendDailyCap ?? AUTO_SEND.dailyCap}
 						maxDailyCap={AUTO_SEND.maxDailyCap}
 						isFree={isOnFreeTier(account)}

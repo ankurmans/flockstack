@@ -354,6 +354,19 @@ describe("budget shares and holds", () => {
 		for (const status of ["pending", "failed", "skipped_budget", "skipped_no_key"]) assert.equal(hold({ checks: clean, languages: [{ language: "fr", status }] }), "partial", status);
 	});
 
+	test("a web only run in send mode is held for blockers and unwritten parts, not warnings, failed sources or translations", () => {
+		const web = { reviewMode: "send_if_checks_pass", publishTo: "web" };
+		const hold = (run, work = {}, briefing = web) => m.stages.holdReason({ run, work, briefing });
+		const run = { checks: [{ id: "quotes", status: "warning" }], languages: [{ language: "fr", status: "failed" }] };
+		assert.equal(hold(run, { sourceFailed: true }), null);
+		assert.equal(hold(run, { sourceFailed: true }, { ...web, publishTo: "both" }), "partial");
+		assert.equal(hold(run, { sourceFailed: true }, { ...web, reviewMode: "draft" }), "partial");
+		assert.equal(hold(run, { partial: true }), "partial");
+		assert.equal(hold({ thin: true }), "thin");
+		assert.equal(hold({ checks: [{ id: "lead/numbers", status: "blocker" }] }), "checks");
+		assert.equal(hold({ checks: [{ id: "check_model", status: "warning" }] }), "checks");
+	});
+
 	test("the translate prompt keeps the citations and Markdown, and the page text stays data", () => {
 		const { system, user, maxTokens } = m.prompts.translatePrompt({ markdown: "## A\n\nText [1].", subject: "S", previewText: "P", language: "French" });
 		assert.match(system, /into French/);
