@@ -235,6 +235,32 @@ describe("page text", () => {
 		assert.equal(readable.readablePage(`<p>${"word ".repeat(10_000)}</p>`, "https://example.com/").text.length, readable.MAX_READABLE_CHARS);
 	});
 
+	const prose = (sentence, times = 8) => `<p>${sentence}</p>`.repeat(times);
+	const card = (title) => `<article class="card"><h3><a href="/other">${title}</a></h3><p>A short teaser.</p></article>`;
+	const pageOf = (body, title = "Example Re raises premiums 7%") => readable.readablePage(`<html><head><title>${title}</title></head><body>${body}</body></html>`, "https://news.example.com/story").text;
+
+	test("a story outside the <article> elements, which a site keeps for other stories' cards, is the page's text", () => {
+		const text = pageOf(`<div><h1>Example Re raises premiums 7%</h1>${prose("Premiums reached $410 million in the year.")}</div><section>${card("Another insurer loses 93%")}${card("A third raises $55 million")}</section>`);
+		assert.match(text, /Premiums reached \$410 million/);
+		assert.doesNotMatch(text, /93%|\$55 million/, "other stories' figures are not this page's");
+	});
+
+	test("of several <article> elements, the one under the headline or the one with the story's text is read", () => {
+		const headed = pageOf(`${card("Another insurer loses 93%")}<article><h1>Example Re raises premiums 7%</h1><p>Premiums reached $410 million.</p></article>`);
+		assert.match(headed, /\$410 million/);
+		assert.doesNotMatch(headed, /93%/);
+		const long = pageOf(`<article>${prose("Premiums reached $410 million in the year.", 20)}</article>${card("Another insurer loses 93%")}`);
+		assert.match(long, /\$410 million/);
+		assert.doesNotMatch(long, /93%/);
+		const short = pageOf(`<article><p>Premiums reached $410 million.</p></article>${card("Another insurer loses 93%")}`);
+		assert.match(short, /\$410 million/, "with nothing under a headline outside them, the articles are the page");
+	});
+
+	test("a headline in a <header> that is left out stays at the top of the text, and a site's own name does not", () => {
+		const page = `<header><h1>Example News</h1><a href="/">Home</a></header><article><header><h1>Example Re raises premiums 7%</h1></header><p>Premiums rose in the year.</p></article>`;
+		assert.equal(pageOf(page, "Example Re raises premiums 7% | Example News Daily"), "Example Re raises premiums 7%\nPremiums rose in the year.");
+	});
+
 	test("keeps the page's og:image as an absolute https address, and nothing else", () => {
 		const image = (meta, base = "https://news.example.com/story") => readable.readablePage(`<html><head>${meta}</head><body><p>Text</p></body></html>`, base).image;
 		assert.equal(image('<meta property="og:image" content="https://cdn.example.com/a.jpg?w=1200&amp;h=630">'), "https://cdn.example.com/a.jpg?w=1200&h=630");
@@ -751,6 +777,35 @@ describe("finished items and headline figures", async () => {
 		for (const fine of ["- **Acme** raised $40 million in a Series B [2]", "- **Zinc** cut its rate 4%, the first cut since 2021 [5]", "Rates fell 4%, then 6% net of trend [1]."]) {
 			assert.equal(statusOf(check.finishedChecks(fine), "bare_figures"), undefined, fine);
 		}
+	});
+
+	test("a thousands separator and the year closing a date aren't figures tied to nothing", () => {
+		for (const fine of ["- **Acme** saw its list grow, passing 130,000 [2]", "- **Zinc** put the loss at EUR 2,410 million [3]", "- **Acme** will name a new chief on March 1, 2027 [4]", "- **Zinc** opened the line on November 19, 2026. [5]"]) {
+			assert.equal(statusOf(check.finishedChecks(fine), "bare_figures"), undefined, fine);
+		}
+		for (const bare of ["- **Acme** saw its list grow beyond every forecast, 130,000 [2]", "- **Zinc** reported its largest loss yet, 2027 [3]", "- **Acme** named a new chief on March 1, $2,410 [4]"]) {
+			assert.equal(statusOf(check.finishedChecks(bare), "bare_figures"), "blocker", bare);
+		}
+	});
+
+	test("a citation in 【】 brackets is read as one", () => {
+		const draft = write.parseDraft("Subject: News\n\n- **Acme** raised $40 million【1】\n- **Zinc** opened a line 【2†L3-L5】\n- Both【1, 2】");
+		assert.equal(draft.markdown, "- **Acme** raised $40 million [1]\n- **Zinc** opened a line [2]\n- Both [1, 2]");
+	});
+
+	test("a quarter a page names in words is a figure it has, and no other quarter or number is", () => {
+		const figures = new Set(text.pageFigures("Earnings rose in the second quarter of 2026, and again in the Third-Quarter update."));
+		assert.deepEqual(text.figuresMissing("Q2 2026 and 3Q earnings", figures), []);
+		assert.deepEqual(text.figuresMissing("Q4 earnings", figures), ["4"]);
+		assert.deepEqual(text.figuresMissing("Q2 earnings of $2 million", figures), ["2"], "the quarter doesn't vouch for the same digit elsewhere");
+		assert.deepEqual(text.figuresMissing("Q2 earnings", new Set(text.pageFigures("A second look at the quarter."))), ["2"]);
+	});
+
+	test("the items a code check blocks are named one by one, and taking one out leaves the rest as it was", () => {
+		const records = [{ n: 1, pageNumbers: ["40"] }, { n: 2, pageNumbers: ["12"] }];
+		const markdown = "## Deals\n\n### Funding\n\n- **Acme** raised $40 million [1]\n\n### Roads\n\n- **City** added 14 miles of lanes [2]";
+		assert.deepEqual(check.faultyParagraphs(markdown, records), { c2: "not found in the pages cited: 14" });
+		assert.equal(write.withoutParagraphs(markdown.replace("## Deals\n\n", ""), ["- **City** added 14 miles of lanes [2]"]), "### Funding\n\n- **Acme** raised $40 million [1]");
 	});
 
 	test("a subject or preview figure the issue doesn't give blocks the draft, even when a cited page has it", () => {

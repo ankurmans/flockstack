@@ -1559,6 +1559,98 @@ describe("sections", () => {
 		assert.deepEqual((await runOf(briefing)).languages.map(({ language, status }) => [language, status]), [["fr", "done"]]);
 	});
 
+	// A writer for the named sections that answers with what edit makes of each; every other section is written as usual.
+	const rewrite = (edits) => (body) => {
+		const [system, user] = body.messages.map(({ content }) => content);
+		const title = system.startsWith("You write one section") && Object.keys(edits).find((each) => system.includes(`titled "${each}"`));
+		if (!title) return null;
+		return Response.json({ choices: [{ message: { content: edits[title](JSON.parse(dataBlock(user, "records"))) } }], usage: { prompt_tokens: 400, completion_tokens: 200 } });
+	};
+	const bullet = (record, what = record.what.replace(/\.$/, "")) => `- **${record.entities[0]}** ${what} [${record.n}]`;
+	const wrong = (record) => bullet(record, `${record.what.replace(/\.$/, "")} and 41% more`);
+	const blockers = (run) => run.checks.filter(({ status }) => status === "blocker").map(({ id, message }) => `${id}: ${message}`);
+
+	async function sectionedRun({ openai, typesafe, sections = SECTIONS } = {}) {
+		const world = makeWorld({ pages: sectionPages, openai, typesafe });
+		const { briefing } = await makeBriefing({ sections });
+		const delivery = makeDelivery();
+		await tick({ world, delivery, items: ITEMS });
+		const run = await runOf(briefing);
+		assert.equal(run.status, "drafted", run.error);
+		return { run, issue: delivery.issues[0], checks: checksById(run) };
+	}
+
+	test("one item with a figure on no page it cites is taken out and its section checked again, with a warning saying what went", async () => {
+		const { run, issue, checks } = await sectionedRun({ openai: rewrite({ "Headline roundup": (records) => records.map((record, at) => (at === 2 ? wrong(record) : bullet(record))).join("\n") }) });
+		assert.deepEqual(blockers(run), []);
+		assert.equal(checks["roundup/left_out_items"].status, "warning");
+		assert.match(checks["roundup/left_out_items"].message, /^Taken out after failing a check: ".*and 41% more.*" \(not found in the pages cited: 41\)$/);
+		assert.equal(checks["roundup/numbers"].status, "pass");
+		assert.equal(checks["roundup/claims"].message, "2 claims match their sources");
+		assert.doesNotMatch(issue.markdown, /41%/);
+		assert.equal(issue.markdown.split("## Headline roundup")[1].split("\n").filter((line) => line.startsWith("- ")).length, 2);
+		assert.equal(run.sections.find(({ id }) => id === "roundup").items, 2);
+		const handedOn = issue.stories.filter(({ sectionId }) => sectionId === "roundup");
+		assert.equal(handedOn.length, 2, "the story that went isn't handed on as one of the issue's");
+		assert.ok(handedOn.every(({ url }) => issue.markdown.includes(url)));
+	});
+
+	test("an item whose claim its source doesn't support is taken out, and the verdicts on the rest follow them", async () => {
+		const typesafe = (body) => {
+			if (Object.keys(body.state?.claims ?? {}).length !== 3) return null;
+			const nouls = [0.05, 0.5, 0.95];
+			return Response.json({ model: "jev-1.13.0", answers: Object.fromEntries(Object.keys(body.questions).map((id, at) => [id, { type: "noul", noul: nouls[at] }])), usage: { input_tokens: 400, output_tokens: 10 } });
+		};
+		const { run, issue, checks } = await sectionedRun({ typesafe });
+		assert.deepEqual(blockers(run), []);
+		assert.match(checks["roundup/left_out_items"].message, /\(not supported by its source\)$/);
+		assert.equal(checks["roundup/claim:c1"].status, "warning", "the second claim is the first of those left");
+		assert.ok(!checks["roundup/claim:c2"]);
+		const bullets = issue.markdown.split("## Headline roundup")[1].split("\n").filter((line) => line.startsWith("- "));
+		assert.equal(bullets.length, 2);
+		const [named] = /\*\*[^*]+\*\* .{10}/.exec(bullets[0]);
+		assert.ok(checks["roundup/claim:c1"].message.includes(named), checks["roundup/claim:c1"].message);
+	});
+
+	test("the lead's opening story is never taken out, so a wrong figure there still blocks; a later paragraph of the lead can go", async () => {
+		const lead = (lines) => (records) => `Subject: ${records[0].title}\nPreview: The day's stories\n\n${lines(records[0]).join("\n\n")}`;
+		const opening = await sectionedRun({ openai: rewrite({ Lead: lead((record) => [`${record.what} It will employ 41 people [${record.n}]`, `${record.what} [${record.n}]`]) }) });
+		assert.equal(opening.checks["lead/numbers"].status, "blocker");
+		assert.ok(!opening.checks["lead/left_out_items"]);
+		assert.match(opening.issue.markdown, /employ 41 people/, "it waits for its owner as written");
+
+		const later = await sectionedRun({ openai: rewrite({ Lead: lead((record) => [`${record.what} [${record.n}]`, `Analysts expect 41% growth [${record.n}].`, "Why it matters: rivals will have to answer."]) }) });
+		assert.deepEqual(blockers(later.run), []);
+		assert.match(later.checks["lead/left_out_items"].message, /41% growth.*\(not found in the pages cited: 41\).*Why it matters: rivals.*\(reads from a story taken out\)/);
+		assert.doesNotMatch(later.issue.markdown, /41%|rivals/);
+		assert.match(later.issue.markdown, /## Lead\n\nAcme Corp raised \$40 million/);
+	});
+
+	test("no more than three items are taken out of an issue, a section left with none is dropped, and the last words stay", async () => {
+		const every = (records) => records.map(wrong).join("\n");
+		const many = await sectionedRun({ openai: rewrite({ "Deal flow": every, "Headline roundup": every }) });
+		assert.equal(many.run.sections.find(({ id }) => id === "deals").status, "empty");
+		assert.equal(many.run.sections.find(({ id }) => id === "deals").problem, "Its items were taken out after failing a check");
+		assert.doesNotMatch(many.issue.markdown, /## Deal flow/);
+		assert.equal(many.checks["roundup/numbers"].status, "blocker", "three more would be four");
+		assert.ok(!many.checks["roundup/left_out_items"]);
+		assert.match(many.issue.markdown, /41% more/);
+
+		const only = await sectionedRun({ sections: [{ ...SECTIONS[3], maxItems: 1 }], openai: rewrite({ "Headline roundup": every }) });
+		assert.equal(only.checks["roundup/numbers"].status, "blocker");
+		assert.match(only.issue.markdown, /41% more/);
+	});
+
+	test("a quarter the page names in words may be written Q3, and a citation in 【】 brackets is a link, not a figure", async () => {
+		const quarter = (record) => (/third-quarter/.test(record.what) ? `Hartford posted Q3 core earnings of $1.1 billion` : record.what.replace(/\.$/, ""));
+		const { run, issue, checks } = await sectionedRun({ openai: rewrite({ "Headline roundup": (records) => records.map((record) => bullet(record, quarter(record)).replace(/\[(\d+)\]$/, "【$1†L3-L5】")).join("\n") }) });
+		assert.deepEqual(blockers(run), []);
+		assert.ok(!checks["roundup/left_out_items"]);
+		assert.match(issue.markdown, /Q3 core earnings of \$1\.1 billion \(\[[^\]]+\]\(https:\/\/www\.businessinsurance\.com\/hartford-q3-results\)\)/);
+		assert.doesNotMatch(issue.markdown, /[【】†]/);
+		assert.equal(checks["roundup/citations"].status, "pass");
+	});
+
 	test("without sections the issue is as before: full stories, then brief items, and no sections in the payload", async () => {
 		const world = makeWorld();
 		const { briefing } = await makeBriefing();
