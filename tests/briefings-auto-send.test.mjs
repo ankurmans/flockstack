@@ -310,7 +310,8 @@ describe("a web only briefing", () => {
 			assert.ok(SENT.includes(campaign.status), campaign.status);
 			assert.ok(campaign.archiveSlug, "the issue has its page");
 			assert.ok(run.autoSentAt);
-			assert.match(note.subject, /A briefing issue was sent/);
+			assert.match(note.subject, /A briefing issue was published/);
+			assert.match(note.text, /Published to your website by itself, with no email/);
 			assert.equal(await m.Message.countDocuments({ accountId: listless.accountId, campaignId: result.campaignId, kind: "campaign" }), 0, "no email went to anyone");
 
 			// The same issue on both channels, with nobody on the list, is held: that is what web only is for.
@@ -320,6 +321,24 @@ describe("a web only briefing", () => {
 		} finally {
 			owner = real;
 		}
+	});
+
+	test("is published despite a ready-to-send warning, which the note lists", async () => {
+		const setup = await scenario({ briefing: { publishTo: "web" }, payload: { publishTo: "web", markdown: "Prices fell 12% in a year." } });
+		await m.Newsletter.updateOne({ accountId: owner.accountId, _id: owner.newsletterId }, { $set: { archiveEnabled: true } });
+		const { result, note, campaign } = await deliver(setup);
+		assert.deepEqual([result.status, result.heldReason], ["sent", undefined], note?.text);
+		assert.ok(SENT.includes(campaign.status), campaign.status);
+		assert.match(note.text, /^Warning: .*(claim|figure)/im);
+	});
+
+	test("is kept as a draft when its draft was changed to go by email", async () => {
+		const setup = await scenario({ briefing: { publishTo: "web" }, payload: { publishTo: "web" } });
+		const first = await delivery.deliverIssue({ ...setup.payload, heldReason: "thin" });
+		await m.Campaign.updateOne({ accountId: owner.accountId, _id: first.campaignId }, { $set: { publishTo: "both" } });
+		const { result, campaign, note } = await deliver(setup);
+		assert.deepEqual([result.status, result.heldReason, campaign.status], ["drafted", "checks", "draft"]);
+		assert.equal(note, undefined, "the run's note was already sent");
 	});
 
 	test("a briefing makes its drafts for the web only when asked", async () => {
