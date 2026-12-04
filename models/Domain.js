@@ -31,6 +31,13 @@ const domainSchema = new mongoose.Schema(
 			errors: { type: [String], default: undefined },
 			checkedAt: { type: Date },
 		},
+		apexWebsite: {
+			customHostname: { type: mongoose.Schema.Types.Mixed },
+			wwwCustomHostname: { type: mongoose.Schema.Types.Mixed },
+			routable: { type: Boolean },
+			wwwRoutable: { type: Boolean },
+			wwwRequested: { type: Boolean },
+		},
 		records: [{ _id: false, purpose: String, type: { type: String }, name: String, value: String }],
 		// The DMARC record found on the domain, or on the closest parent with one (lib/dmarc-rules.js).
 		dmarc: { status: { type: String }, host: { type: String } },

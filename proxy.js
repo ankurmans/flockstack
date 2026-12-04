@@ -1,6 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse } from "next/server";
 import { isAppRoute } from "@/lib/app-routes";
+import { createWebsiteProof } from "@/lib/apex-website-proof";
 import { getArchiveHostUrl } from "@/lib/archive-hosts";
 import { isCloud } from "@/lib/config";
 import { resolveArchiveHost } from "@/lib/host-routing";
@@ -22,6 +23,7 @@ import { withQuery } from "@/lib/redirect-paths";
 import { findRedirect } from "@/lib/redirect-routing";
 import { getCookiePrefix } from "@/lib/region";
 import { siteRouting } from "@/lib/site-routing";
+import { WEBSITE_CHECK_QUERY, WEBSITE_PROOF_HEADER } from "@/lib/website-check-headers";
 
 // No route can live under an underscore folder, so this always renders the not-found page with a 404.
 const NOT_FOUND_PATH = "/_not-on-this-server";
@@ -211,7 +213,24 @@ export async function proxy(request) {
 	// named embed.js would look like a file to every tool that walks the source.
 	if (pathname === "/embed.js") return rewriteTo(request, "/api/embed-script");
 
-	const { isArchiveHost, slug: archiveSlug } = await resolveArchiveHost(request.headers.get("host"));
+	const hostname = String(request.headers.get("host") ?? "").toLowerCase().split(":")[0];
+	const { isArchiveHost, slug: archiveSlug, websiteCheck, redirectHost } = await resolveArchiveHost(hostname);
+	if (websiteCheck && request.method === "HEAD" && pathname === "/" && request.nextUrl.searchParams.has(WEBSITE_CHECK_QUERY)) {
+		const response = rewriteTo(request, `/archive/${archiveSlug}`);
+		response.headers.set(WEBSITE_PROOF_HEADER, createWebsiteProof(hostname, archiveSlug));
+		response.headers.set("access-control-allow-origin", "*");
+		response.headers.set("access-control-expose-headers", WEBSITE_PROOF_HEADER);
+		response.headers.set("cache-control", "no-store");
+		return response;
+	}
+	// Keep email actions, reader sessions and form submissions on the origin on which they started.
+	if (redirectHost && ["GET", "HEAD"].includes(request.method) && !ARCHIVE_HOST_PATHS.some((pattern) => pattern.test(pathname)) &&
+		!["/account", "/account/", "/signin", "/signin/"].includes(pathname) && !mountToken) {
+		const destination = new URL(`https://${redirectHost}`);
+		destination.pathname = pathname;
+		destination.search = request.nextUrl.search;
+		return NextResponse.redirect(destination, { status: 308, headers: { "cache-control": "no-store" } });
+	}
 	// Subfolder hosting: the owner's proxy forwards to the newsletter's host, or to APP_URL/archive/<slug> on a server without a
 	// shared domain. Either way what follows the prefix is read as a path on the newsletter's host.
 	const archivePath = isArchiveHost ? null : splitArchivePath(pathname);

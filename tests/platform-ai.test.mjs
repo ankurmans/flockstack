@@ -171,7 +171,7 @@ describe("Groq when Anthropic can't answer", () => {
 			const workers = [];
 			setAi({ async run(model) { workers.push(model); return { response: "from Workers AI" }; } });
 			assert.equal((await rewrite(user)).body.text, "from Workers AI");
-			assert.deepEqual(workers, ["@cf/qwen/qwen3-30b-a3b-fp8"]);
+			assert.deepEqual(workers, ["@cf/google/gemma-4-26b-a4b-it"]);
 		});
 	});
 });
@@ -310,7 +310,7 @@ describe("FlockStack Cloud waits for the sub-processor notice", () => {
 			setAi({ async run(model) { workers.push(model); return { response: "from Workers AI" }; } });
 			stubProviders(() => { throw new Error("no provider may be called"); });
 			assert.equal((await m.ai.askText({ feature: "rewrite_text", account: await accountOf(user), system: "S", user: "U" })).provider, "workers-ai");
-			assert.deepEqual(workers, ["@cf/qwen/qwen3-30b-a3b-fp8"]);
+			assert.deepEqual(workers, ["@cf/google/gemma-4-26b-a4b-it"]);
 			assert.equal(requests.length, 0);
 		});
 	});

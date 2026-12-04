@@ -81,7 +81,7 @@ test("saving a newsletter takes the shared address or a domain the account added
 	assert.match(getFromEmailSaveProblem({ fromEmail: "hi@stranger.com", slug: "x", domains: [], sharedDomain: null }), /Domains page first$/);
 });
 
-test("customers can't claim FlockStack's domains, and archive hosts are subdomains of theirs", () => {
+test("customers claim only their own bare domains or subdomains as archive hosts", () => {
 	const options = { sharedDomain: SHARED, appHost: "flockstack.io" };
 	assert.equal(getDomainProblem("example.com", options), null);
 	assert.equal(getDomainProblem("news.example.co.uk", options), null);
@@ -92,7 +92,8 @@ test("customers can't claim FlockStack's domains, and archive hosts are subdomai
 
 	assert.equal(getArchiveHostProblem("news.example.com", "example.com"), null);
 	assert.match(getArchiveHostProblem("news.other.com", "example.com"), /end with .example.com/);
-	assert.match(getArchiveHostProblem("example.com", "example.com"), /end with .example.com/);
+	assert.equal(getArchiveHostProblem("example.com", "example.com"), null);
+	assert.match(getArchiveHostProblem("mail.example.com", "mail.example.com"), /Use the bare domain/);
 	assert.match(getArchiveHostProblem("bounce.example.com", "example.com"), /return path/);
 	assert.match(getArchiveHostProblem("rp.example.com", "example.com"), /return path/);
 });

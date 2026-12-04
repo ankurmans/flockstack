@@ -187,20 +187,21 @@ export default function MovingPage() {
 						<Link href="/domains" className={LINK}>
 							Domains page
 						</Link>
-						, add your domain, and as the website&apos;s address enter the one your old site used, like news.example.com.
+						, add your domain, and choose the website address your old site used, such as news.example.com or example.com.
 					</li>
 					<li>
 						At your DNS provider, change that name&apos;s record to the CNAME the Domains page shows, in place of the one that pointed at
 						Substack, beehiiv, WordPress or Ghost. Remove any A or AAAA records on the same name.
 					</li>
 					<li>
-						Press Check on the Domains page. Once it&apos;s verified, your website answers on that address and every old link lands on
-						its issue with a permanent redirect (301), which search engines follow.
+						Press Check on the Domains page. For a bare domain, check website DNS, then choose Make primary after HTTPS works.
+						Once the website answers on that address, old issue paths you imported redirect to the new paths.
 					</li>
 				</ol>
 				<p className="mt-4">
-					Addresses the old platform owns, like yourname.substack.com, can&apos;t point anywhere else, and a site at the root of a domain
-					(example.com) can&apos;t point at FlockStack: their old links stay with the old platform.
+					A bare domain needs DNS that supports CNAME flattening, or an equivalent ALIAS or ANAME record at the root.
+					If your DNS provider only accepts A or AAAA records there, use a subdomain. Addresses the old platform owns, like
+					yourname.substack.com, still belong to that platform.
 				</p>
 				<p className="mt-4">
 					Add your own redirects in Settings, under Redirects, one at a time or as a CSV of from,to rows ({formatNumber(MAX_REDIRECT_CSV_ROWS)} a

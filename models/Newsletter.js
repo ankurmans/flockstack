@@ -38,6 +38,11 @@ const newsletterSchema = new mongoose.Schema(
 		// The account's verified archive subdomain (lib/domains.js syncArchiveHosts). Without one, the
 		// archive and the links in its emails use <slug>.<shared domain>.
 		archiveHost: { type: String, lowercase: true, trim: true },
+		// Aliases are kept for staged verification and for links issued before a cutover or rollback.
+		archiveApex: { type: String },
+		archiveSubdomain: { type: String },
+		archiveWww: { type: String },
+		archiveRedirectWww: { type: Boolean },
 		// The website at a path of the owner's own site, which forwards it here with the token (lib/mount-rules.js, lib/mounts.js).
 		// Only its SHA-256 is kept; the previous one keeps working until previousUntil. The pages move there once verifiedAt is set.
 		// Never with an archiveHost.
@@ -295,6 +300,11 @@ newsletterSchema.index({ "confirmationReminder.enabled": 1 });
 newsletterSchema.index({ "recommendations.listed": 1 });
 newsletterSchema.index({ "creatorMatch.enabled": 1, "recommendations.listed": 1, archiveEnabled: 1, _id: 1 });
 newsletterSchema.index({ archiveHost: 1 }, { unique: true, partialFilterExpression: { archiveHost: { $type: "string" } } });
+// The hostname router does an OR lookup, which needs a plain index for each branch.
+newsletterSchema.index({ archiveHost: 1 });
+newsletterSchema.index({ archiveApex: 1 }, { unique: true, plain: true });
+newsletterSchema.index({ archiveSubdomain: 1 }, { unique: true, plain: true });
+newsletterSchema.index({ archiveWww: 1 }, { unique: true, plain: true });
 
 newsletterSchema.index({ accountId: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $type: "string" } } });
 

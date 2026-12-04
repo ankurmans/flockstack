@@ -11,12 +11,14 @@ import { toast } from "@/lib/toast";
 
 const PLACEHOLDER_DOMAIN = "yourdomain.com";
 
-// hasArchiveHost: the server hosts archives on customers' subdomains, so one is picked here.
-export default function FormAddDomain({ fromLocalPart, hasArchiveHost }) {
+// hasArchiveHost: the server hosts archives on customer domains.
+export default function FormAddDomain({ fromLocalPart, hasArchiveHost, supportsApex }) {
 	const id = useId();
 	const [domainInput, setDomainInput] = useState("");
 	const [archiveInput, setArchiveInput] = useState("");
 	const [sendingOnly, setSendingOnly] = useState(false);
+	const [bare, setBare] = useState(false);
+	const [redirectWww, setRedirectWww] = useState(false);
 	const [, action, isPending] = useActionState(async (previous, formData) => {
 		const result = await addDomainAction(previous, formData);
 		if (result?.error) toast.error(result.error);
@@ -25,11 +27,14 @@ export default function FormAddDomain({ fromLocalPart, hasArchiveHost }) {
 			setDomainInput("");
 			setArchiveInput("");
 			setSendingOnly(false);
+			setBare(false);
+			setRedirectWww(false);
 		}
 		return result;
 	}, null);
 	const domain = normalizeDomainInput(domainInput);
 	const archiveLabel = toArchiveLabel(archiveInput, domain);
+	const websiteHost = bare ? domain : `${archiveLabel || "news"}.${domain || PLACEHOLDER_DOMAIN}`;
 
 	// Only an address or a link is rewritten: a plain domain keeps the browser's own paste, and its undo.
 	function pasteDomain(event) {
@@ -82,7 +87,20 @@ export default function FormAddDomain({ fromLocalPart, hasArchiveHost }) {
 						{fromLocalPart}@<TextDomain domain={domain} />
 					</span>
 				</RowPreview>
-				{hasArchiveHost && !sendingOnly && (
+				{supportsApex && !sendingOnly && (
+					<fieldset className="flex flex-wrap gap-x-4 gap-y-2">
+						<legend className="mb-2 text-muted-foreground">Website address</legend>
+						<label className="flex items-center gap-2">
+							<input type="radio" name="websiteMode" checked={!bare} onChange={() => setBare(false)} />
+							Subdomain
+						</label>
+						<label className="flex items-center gap-2">
+							<input type="radio" name="websiteMode" checked={bare} onChange={() => setBare(true)} />
+							Bare domain
+						</label>
+					</fieldset>
+				)}
+				{hasArchiveHost && !sendingOnly && !bare && (
 					<RowPreview label="Website and links" htmlFor={`${id}-archive`}>
 						<label className="flex h-9 max-w-full min-w-0 cursor-text items-center rounded-lg border border-input bg-background px-2.5 font-mono text-base transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring sm:h-8 sm:text-[13px] dark:bg-input/30">
 							<input
@@ -102,6 +120,20 @@ export default function FormAddDomain({ fromLocalPart, hasArchiveHost }) {
 						</label>
 					</RowPreview>
 				)}
+				{hasArchiveHost && !sendingOnly && (
+					<RowPreview label="Full website address">
+						<span className="font-mono wrap-anywhere">https://{websiteHost || PLACEHOLDER_DOMAIN}</span>
+					</RowPreview>
+				)}
+				{bare && !sendingOnly && (
+					<>
+						<p className="text-muted-foreground">Your DNS provider must support a flattened CNAME, ALIAS or ANAME at the bare domain.</p>
+						<label className="flex items-center gap-2">
+							<input type="checkbox" name="redirectWww" checked={redirectWww} onChange={(event) => setRedirectWww(event.target.checked)} />
+							Prepare a redirect from www.{domain || PLACEHOLDER_DOMAIN}
+						</label>
+					</>
+				)}
 				{hasArchiveHost && (
 					<label className="flex items-center gap-2 text-sm text-muted-foreground">
 						<input type="checkbox" name="sendingOnly" checked={sendingOnly} onChange={(event) => setSendingOnly(event.target.checked)} className="size-4 accent-foreground" />
@@ -109,7 +141,7 @@ export default function FormAddDomain({ fromLocalPart, hasArchiveHost }) {
 					</label>
 				)}
 			</div>
-			<input type="hidden" name="archiveHost" value={!sendingOnly && archiveLabel && domain ? `${archiveLabel}.${domain}` : ""} />
+			<input type="hidden" name="archiveHost" value={!sendingOnly && domain ? websiteHost : ""} />
 		</form>
 	);
 }

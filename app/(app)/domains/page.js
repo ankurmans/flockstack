@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Mail } from "lucide-react";
 import ButtonCheckDomain from "@/components/ButtonCheckDomain";
 import ButtonCopy from "@/components/ButtonCopy";
 import DialogRemoveDomain from "@/components/DialogRemoveDomain";
+import FormApexWebsite from "@/components/FormApexWebsite";
 import FormAddDomain from "@/components/FormAddDomain";
 import FormSwitchToDomain from "@/components/FormSwitchToDomain";
 import GatePlan from "@/components/GatePlan";
@@ -11,10 +12,11 @@ import ImageFavicon from "@/components/ImageFavicon";
 import { scoped } from "@/lib/account-scope";
 import { hasActiveSubscription } from "@/lib/account-state";
 import { getArchiveCnameTarget, getSharedDomain } from "@/lib/config";
+import { getCustomHostnameConfig } from "@/lib/custom-hostnames";
 import { getDomainSetup, getDomainSummary } from "@/lib/domain-records";
 import { refreshDomains } from "@/lib/domains";
 import { getEmailProvider } from "@/lib/email-provider";
-import { rootDomain } from "@/lib/root-domain";
+import { isBareDomain, rootDomain } from "@/lib/root-domain";
 import {
 	getEmailDomain,
 	getOwnDomainLocalPart,
@@ -36,7 +38,7 @@ export default async function DomainsPage() {
 	const { account, selected } = await getSelectedNewsletter();
 	const [stored, saved] = await Promise.all([
 		Domain.find(scoped(account)).sort({ createdAt: 1 }).lean(),
-		Newsletter.find(scoped(account)).sort({ createdAt: 1, _id: 1 }).select({ name: 1, slug: 1, fromEmail: 1, sharedSender: 1 }).lean(),
+		Newsletter.find(scoped(account)).sort({ createdAt: 1, _id: 1 }).select({ name: 1, slug: 1, fromEmail: 1, sharedSender: 1, archiveHost: 1, archiveApex: 1, archiveRedirectWww: 1 }).lean(),
 	]);
 	const sharedDomain = getSharedDomain();
 	const hasPlan = hasActiveSubscription(account);
@@ -52,6 +54,7 @@ export default async function DomainsPage() {
 	]);
 	const domains = refreshed.map((domain) => withActiveProvider(domain));
 	const cnameTarget = getArchiveCnameTarget();
+	const supportsApex = Boolean(getCustomHostnameConfig());
 	const isProviderSetUp = getEmailProvider().isConfigured();
 	const hasVerifiedDomain = domains.some(({ verified }) => verified);
 	const sharedNewsletters = sharedDomain ? newsletters : [];
@@ -62,7 +65,7 @@ export default async function DomainsPage() {
 			<HeaderPage title="Domains" />
 			<div className="flex flex-col gap-6">
 				<GatePlan reason="domain">
-					<FormAddDomain fromLocalPart={getOwnDomainLocalPart(current?.fromEmail, sharedDomain)} hasArchiveHost={Boolean(cnameTarget)} />
+					<FormAddDomain fromLocalPart={getOwnDomainLocalPart(current?.fromEmail, sharedDomain)} hasArchiveHost={Boolean(cnameTarget)} supportsApex={supportsApex} />
 				</GatePlan>
 				{domains.map((domain, index) => (
 					<CardDomain
@@ -72,6 +75,7 @@ export default async function DomainsPage() {
 						current={hasPlan ? current : null}
 						sharedDomain={sharedDomain}
 						cnameTarget={cnameTarget}
+						supportsApex={supportsApex && hasPlan}
 						stagger={index + 1}
 					/>
 				))}
@@ -132,9 +136,12 @@ function RowNote({ href, icon, label, detail, end, stagger }) {
 	);
 }
 
-function CardDomain({ domain, newsletters, current, sharedDomain, cnameTarget, stagger }) {
+function CardDomain({ domain, newsletters, current, sharedDomain, cnameTarget, supportsApex, stagger }) {
 	const summary = getDomainSummary(domain, { cnameTarget });
-	const setup = getDomainSetup(domain, { cnameTarget });
+	const website = domain.apexWebsite;
+	const apexNewsletter = newsletters.find(({ archiveApex }) => archiveApex === domain.domain);
+	const apexIsPrimary = apexNewsletter?.archiveHost === domain.domain;
+	const setup = getDomainSetup(domain, { cnameTarget, apexIsPrimary });
 	const fullNameExample = setup.flatMap(({ records }) => records).find(({ host, name }) => host !== name)?.name;
 	const id = String(domain._id);
 	return (
@@ -150,11 +157,23 @@ function CardDomain({ domain, newsletters, current, sharedDomain, cnameTarget, s
 					</div>
 				</div>
 				<div className="flex items-center gap-1">
-					<ButtonCheckDomain id={id} hasArchiveHost={Boolean(cnameTarget && domain.archiveHost)} />
-					<DialogRemoveDomain id={id} domain={domain.domain} hasArchiveHost={Boolean(cnameTarget && domain.archiveHost)} />
+					<ButtonCheckDomain id={id} hasArchiveHost={Boolean(cnameTarget && (domain.archiveHost || website))} />
+					<DialogRemoveDomain id={id} domain={domain.domain} hasArchiveHost={Boolean(cnameTarget && (domain.archiveHost || website))} />
 				</div>
 			</div>
 			{current && <RowsSender domain={domain} newsletters={newsletters} current={current} sharedDomain={sharedDomain} />}
+			{(supportsApex || website) && isBareDomain(domain.domain) && (
+				<FormApexWebsite
+					id={id}
+					host={domain.domain}
+					prepared={Boolean(website)}
+					canCheck={supportsApex}
+					ready={website?.customHostname?.state === "active" && Boolean(apexNewsletter)}
+					active={apexIsPrimary}
+					wwwRequested={Boolean(website?.wwwRequested)}
+					wwwRedirected={Boolean(apexNewsletter?.archiveRedirectWww)}
+				/>
+			)}
 			<ol className="divide-y divide-border/60 border-t border-border/60">
 				{setup.map((step) => (
 					<li key={step.key} className="flex flex-col gap-3 px-4 py-4">
