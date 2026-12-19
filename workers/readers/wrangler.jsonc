@@ -46,7 +46,7 @@
 			"vars": {
 				"FLOCKSTACK_CLOUD": "true",
 				"FLOCKSTACK_REGION": "eu",
-				"SES_REGION": "eu-west-1"
+				"SES_REGION": "us-east-2"
 			}
 		}
 	}

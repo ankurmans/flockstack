@@ -437,6 +437,18 @@ describe("own domains", () => {
 	});
 });
 
+describe("releasing a domain", () => {
+	test("takes the tenant association off even when the account was read before it had a tenant", async () => {
+		const user = await customer("stale@example.com", "stale-news");
+		await addVerifiedDomain(user, "stale.com");
+		const tenant = `mc-${user.accountId}`;
+		assert.ok(state.associations.get(tenant).has("identity/stale.com"));
+		await (await import("../lib/email-provider/index.js")).getProvider("ses").removeDomain({ account: { _id: user.accountId }, domain: { domain: "stale.com" } });
+		assert.equal(state.identities.has("stale.com"), false);
+		assert.equal(state.associations.get(tenant).has("identity/stale.com"), false);
+	});
+});
+
 describe("hosts", () => {
 	test("each host resolves to its newsletter; the app host and unknown hosts don't", async () => {
 		const user = await customer("hosts@example.com", "hosts-news");
