@@ -20,8 +20,15 @@ export default function FormAddDomain({ fromLocalPart, hasArchiveHost, supportsA
 	const [bare, setBare] = useState(false);
 	const [redirectWww, setRedirectWww] = useState(false);
 	const [, action, isPending] = useActionState(async (previous, formData) => {
-		const result = await addDomainAction(previous, formData);
-		if (result?.error) toast.error(result.error);
+		// A request that never comes back (a timeout, a dropped connection) rejects here instead of answering an error: say so,
+		// or the button just stops spinning and nothing tells the person whether the domain was added.
+		let result;
+		try {
+			result = await addDomainAction(previous, formData);
+		} catch {
+			result = { error: "FlockStack didn't answer. Reload the page to see whether the domain was added, and try again if it wasn't." };
+		}
+		if (!result?.ok) toast.error(result?.error ?? "The domain wasn't added. Try again in a minute.");
 		else {
 			toast.success(`${result.domain} added. Add its DNS records next.`);
 			setDomainInput("");
