@@ -256,7 +256,7 @@ describe("the legal pages", () => {
 			assert.ok(text.includes(name) && text.includes(purpose) && text.includes(us) && text.includes(eu), name);
 			assert.match(link, /^https:\/\//, name);
 		}
-		for (const phrase of ["Amazon SES in us-east-2", "Amazon SES in eu-west-1", "QStash in its US region", "QStash in its EU region", "EU jurisdiction", "off unless", "data processing agreement (DPA) on request", "processor"]) {
+		for (const phrase of ["Amazon SES in us-east-2", "QStash in its US region", "QStash in its EU region", "EU jurisdiction", "off unless", "data processing agreement (DPA) on request", "processor"]) {
 			assert.ok(text.includes(phrase), phrase);
 		}
 		assert.equal(m.legal.SES_REGIONS.us, "us-east-2");
@@ -267,7 +267,8 @@ describe("the legal pages", () => {
 		const regions = await import("../lib/docs/regions.js");
 		const sending = regions.REGION_DATA.find(({ what }) => what.startsWith("Sending"));
 		assert.match(sending.us, /us-east-2/);
-		assert.match(sending.eu, /eu-west-1/);
+		assert.match(sending.eu, /us-east-2/);
+		assert.match(sending.eu, /leave the EU/);
 	});
 });
 

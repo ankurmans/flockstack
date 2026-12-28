@@ -36,7 +36,7 @@ export const VARIABLES = {
 	SES_ACCESS_KEY_ID: { kind: "secret", required: true, groups: ["forms"], why: "the IAM user that sends the confirmation email (the app's and the API Worker's)" },
 	SES_SECRET_ACCESS_KEY: { kind: "secret", required: true, groups: ["forms"], why: "the secret of the IAM user above" },
 	SES_AWS_ACCOUNT_ID: { kind: "plain", required: true, groups: ["forms"], why: "the AWS account SES sends from (the account's tenant is addressed by it)" },
-	SES_REGION: { kind: "plain", required: false, groups: ["forms"], why: "the AWS region of the region's SES; eu-west-1 is set in wrangler.jsonc for the EU, us-east-1 is the default" },
+	SES_REGION: { kind: "plain", required: false, groups: ["forms"], why: "the AWS region of the region's SES; us-east-2 is set in wrangler.jsonc for the EU, us-east-1 is the default" },
 	SES_SNS_TOPIC_ARN: { kind: "plain", required: false, groups: ["forms"], why: "the SNS topic of the region's SES events, used when a signup is the first thing to give an account its SES tenant" },
 	SEND_RATE_PER_SECOND: { kind: "plain", required: false, groups: ["forms"], why: "the region's SES send rate; the default applies without it" },
 	QSTASH_URL: { kind: "plain", required: false, groups: ["forms"], why: "the region's QStash address, used when SES asks a send to be retried later" },

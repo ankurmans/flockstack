@@ -38,7 +38,7 @@ suggest() { # region, name -> a suggestion or nothing
     eu:QSTASH_URL) echo "https://qstash-eu-central-1.upstash.io" ;;
     *:EMAIL_PROVIDER) echo "ses" ;;
     *:SENDING_ENABLED) echo "true" ;;
-    eu:SES_REGION) echo "eu-west-1" ;;
+    eu:SES_REGION) echo "us-east-2" ;;
     *:SES_AWS_ACCOUNT_ID) echo "979604620339" ;;
   esac
 }
