@@ -5,17 +5,25 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { sendSigninCode, verifySigninCode } from "@/app/signin/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import WidgetTurnstile from "@/components/WidgetTurnstile";
 
-// oauthQuery: the authorization request of an app connecting with OAuth, resumed once the code checks out.
-export default function FormSignin({ next, oauthQuery }) {
+// oauthQuery: the authorization request of an app connecting with OAuth, resumed once the code checks out. turnstileSiteKey:
+// Cloudflare's bot check for a new email (lib/turnstile.js), or null when it's off.
+export default function FormSignin({ next, oauthQuery, turnstileSiteKey = null }) {
 	const [sent, sendAction, isSending] = useActionState(sendSigninCode, null);
 	const [checked, verifyAction, isVerifying] = useActionState(verifySigninCode, null);
 	const [dismissed, setDismissed] = useState(null);
+	// Each try uses up the bot check's token: a new round renders a fresh one.
+	const [round, setRound] = useState(0);
+	const send = (formData) => {
+		setRound((value) => value + 1);
+		return sendAction(formData);
+	};
 	const email = sent?.email && sent !== dismissed ? sent.email : null;
 
 	if (!email) {
 		return (
-			<form action={sendAction} data-goal="signup_started" className="flex flex-col gap-3">
+			<form action={send} data-goal="signup_started" className="flex flex-col gap-3">
 				<Input
 					name="email"
 					type="email"
@@ -26,6 +34,7 @@ export default function FormSignin({ next, oauthQuery }) {
 					autoFocus
 					className="h-11"
 				/>
+				{turnstileSiteKey && <WidgetTurnstile key={round} siteKey={turnstileSiteKey} />}
 				{sent?.error && <p className="text-sm text-destructive">{sent.error}</p>}
 				<Button type="submit" size="lg" disabled={isSending} className="mt-1 h-11">
 					{isSending ? <Loader2 className="animate-spin" /> : "Email me a code"}
@@ -68,8 +77,9 @@ export default function FormSignin({ next, oauthQuery }) {
 				>
 					Use another email
 				</button>
-				<form action={sendAction}>
+				<form action={send} className="flex flex-col items-end gap-2">
 					<input type="hidden" name="email" value={email} />
+					{turnstileSiteKey && <WidgetTurnstile key={round} siteKey={turnstileSiteKey} />}
 					<button
 						type="submit"
 						disabled={isSending}

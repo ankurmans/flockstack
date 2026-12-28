@@ -56,6 +56,8 @@ const accountSchema = new mongoose.Schema(
 			tenantName: { type: String },
 			tenantArn: { type: String },
 			configurationSet: { type: String },
+			// standard or strict, as last set at SES (lib/tenant-policy-rules.js).
+			reputationPolicy: { type: String },
 			provisionedAt: { type: Date },
 			// Last status SES reported through EventBridge: ENABLED, DISABLED or REINSTATED.
 			tenantStatus: { type: String },

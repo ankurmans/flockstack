@@ -125,3 +125,26 @@ test("only verified ADMIN_EMAILS are admins, and the admin pages 404 for everyon
 	assert.equal(await as(someone, () => catchNotFound(auth.requireAdmin())), true);
 	assert.equal(await anonymous(() => catchNotFound(auth.requireAdmin())), true);
 });
+
+test("with Turnstile on, a new email needs to pass it before a code goes out, and an account's owner doesn't", async () => {
+	const { setTurnstileSiteKey, checked } = await import("./stubs/turnstile.mjs");
+	const owner = await signIn("turnstile-owner@example.com");
+	setTurnstileSiteKey("site-key");
+	try {
+		const before = platformEmails.length;
+		const visitor = { jar: new Map(), ip: "198.51.100.210" };
+		const refused = await as(visitor, () => actions.sendSigninCode(null, form({ email: "turnstile-new@example.com" })));
+		assert.match(refused.error, /not a bot/);
+		assert.equal(platformEmails.length, before, "no code without the check");
+
+		const passed = await as(visitor, () => actions.sendSigninCode(null, form({ email: "turnstile-new@example.com", "cf-turnstile-response": "pass" })));
+		assert.deepEqual(passed, { email: "turnstile-new@example.com" });
+		assert.deepEqual(checked.at(-1), { token: "pass", ip: "198.51.100.210" });
+
+		const returning = { jar: new Map(), ip: "198.51.100.211" };
+		assert.deepEqual(await as(returning, () => actions.sendSigninCode(null, form({ email: owner.email }))), { email: owner.email });
+		assert.equal(platformEmails.length, before + 2);
+	} finally {
+		setTurnstileSiteKey(null);
+	}
+});

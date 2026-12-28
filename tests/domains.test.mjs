@@ -112,7 +112,7 @@ describe("SES tenants", () => {
 			id: "sub_tenant",
 			status: "active",
 			customer: "cus_tenant",
-			items: { data: [{ price: { lookup_key: "starter_month" }, current_period_start: 1_790_000_000, current_period_end: 1_792_600_000 }] },
+			items: { data: [{ price: { lookup_key: "flockstack_starter_monthly" }, current_period_start: 1_790_000_000, current_period_end: 1_792_600_000 }] },
 		};
 		const account = await m.Account.findById(user.accountId).lean();
 		await m.billing.applySubscription(account, subscription);
@@ -126,6 +126,25 @@ describe("SES tenants", () => {
 		assert.equal(calls.filter((call) => call.name === "createTenant" && call.args.name === name).length, 1, "only once");
 		assert.deepEqual(state.tenants.get(name), { accountId: user.accountId, policy: "standard", suppression: "TENANT" });
 		assert.deepEqual([...state.associations.get(name)], [`configuration-set/${name}`], "no shared domain: each newsletter gets its own subdomain");
+	});
+
+	test("a tenant's reputation policy follows the plan: strict on Free, standard on a paid plan", async () => {
+		const { syncTenantPolicies } = await import("../lib/tenant-policy.js");
+		const user = await signIn("tenant-policy@example.com");
+		const subscription = { id: "sub_policy", status: "active", customer: "cus_policy", items: { data: [{ price: { lookup_key: "flockstack_starter_monthly" } }] } };
+		await m.billing.applySubscription(await m.Account.findById(user.accountId).lean(), subscription);
+		const name = `mc-${user.accountId}`;
+		await syncTenantPolicies();
+		assert.equal(state.tenants.get(name).policy, "standard");
+		assert.equal((await m.Account.findById(user.accountId).lean()).ses.reputationPolicy, "standard");
+
+		await m.Account.updateOne({ _id: user.accountId }, { $set: { subscriptionStatus: "canceled" } });
+		const first = await syncTenantPolicies();
+		assert.equal(state.tenants.get(name).policy, "strict", "the plan ended: Free's policy");
+		assert.ok(first.changed >= 1);
+		const before = calls.filter((call) => call.name === "setTenantReputationPolicy").length;
+		await syncTenantPolicies();
+		assert.equal(calls.filter((call) => call.name === "setTenantReputationPolicy").length, before, "nothing to change the next hour");
 	});
 
 	test("a failed setup doesn't stop the plan, and the first send finishes it", async () => {

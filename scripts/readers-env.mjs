@@ -66,6 +66,7 @@ export const NOT_NEEDED = {
 	POLAR_ACCESS_TOKEN: "billing",
 	POLAR_SERVER: "billing",
 	POSTMASTER_DOMAIN: "Google Postmaster, a cron job of the app",
+	WEB_RISK_API_KEY: "the unsafe link check before a campaign sends or an automation turns on, in the app",
 	POSTSHIBA_API_KEY: "the other email provider; FlockStack Cloud sends with SES",
 	POSTSHIBA_API_URL: "the other email provider",
 	POSTSHIBA_BULK_CLUSTER_ID: "the other email provider",

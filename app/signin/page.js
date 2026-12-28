@@ -18,6 +18,7 @@ import { pickSignedOAuthQuery } from "@/lib/oauth-rules";
 import { REGION_PLACES, getOtherRegion, getRegion, getRegionOptions, getSigninUrl } from "@/lib/region";
 import { readRegionChoice } from "@/lib/region-choice";
 import { DELETION_GRACE_DAYS } from "@/lib/retention";
+import { getTurnstileSiteKey } from "@/lib/turnstile";
 import { toSafeNextPath } from "@/lib/validation";
 
 export const metadata = { title: "Sign in" };
@@ -76,7 +77,7 @@ export default async function SigninPage({ searchParams }) {
 									{getSignupError(error) ?? "Sign-in failed. Try again."}
 								</p>
 							)}
-							<FormSignin next={nextPath} oauthQuery={oauthQuery} />
+							<FormSignin next={nextPath} oauthQuery={oauthQuery} turnstileSiteKey={getTurnstileSiteKey()} />
 							{!oauthQuery && (
 								<div className="mt-5">
 									<ButtonSigninPasskey next={nextPath} />

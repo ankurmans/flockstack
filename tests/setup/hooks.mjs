@@ -33,6 +33,8 @@ const STUBS = {
 	"@/lib/cloudflare-api": stub("cloudflare-api.mjs"),
 	"@/lib/remote-image": stub("remote-image.mjs"),
 	"@/lib/elevenlabs": stub("elevenlabs.mjs"),
+	"@/lib/web-risk": stub("web-risk.mjs"),
+	"@/lib/turnstile": stub("turnstile.mjs"),
 };
 
 // FlockStack Cloud's marketing site extends the shared pages through these modules where their files exist, as in
