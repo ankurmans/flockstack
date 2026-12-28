@@ -14,8 +14,8 @@ before(async () => {
 	await Counter.init();
 });
 
-test("forty parallel increments of one document all land", async () => {
+test("two hundred parallel increments of one document all land", async () => {
 	const doc = await Counter.create({ key: "a" });
-	await Promise.all(Array.from({ length: 40 }, () => Counter.updateOne({ _id: doc._id }, { $inc: { opened: 1 } })));
-	assert.equal((await Counter.findById(doc._id).lean()).opened, 40);
+	await Promise.all(Array.from({ length: 200 }, () => Counter.updateOne({ _id: doc._id }, { $inc: { opened: 1 } })));
+	assert.equal((await Counter.findById(doc._id).lean()).opened, 200);
 });
