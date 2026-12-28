@@ -71,10 +71,17 @@ export async function createConfigurationSet(name) {
 	state.configurationSets.add(name);
 }
 
-export async function createTenant(name, { accountId }) {
-	call("createTenant", { name, accountId });
-	if (!state.tenants.has(name)) state.tenants.set(name, { accountId, policy: "standard", suppression: "TENANT" });
+export async function createTenant(name, { accountId, reputationPolicy = "standard" }) {
+	call("createTenant", { name, accountId, reputationPolicy });
+	if (!state.tenants.has(name)) state.tenants.set(name, { accountId, policy: reputationPolicy, suppression: "TENANT" });
 	return { tenantArn: `arn:aws:ses:us-east-1:111122223333:tenant/${name}/tn-${name}`, sendingStatus: "ENABLED" };
+}
+
+export async function setTenantReputationPolicy(tenantArn, policy) {
+	call("setTenantReputationPolicy", { tenantArn, policy });
+	const name = tenantArn.split("/")[1];
+	const tenant = state.tenants.get(name);
+	if (tenant) tenant.policy = policy;
 }
 
 export async function associateTenantResources(tenantName, { identities = [], configurationSets = [] }) {
