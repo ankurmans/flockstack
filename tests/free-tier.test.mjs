@@ -242,6 +242,24 @@ describe("the emails stop at the cap, with the numbers", () => {
 	});
 });
 
+describe("the Upgrade button", () => {
+	test("goes to the checkout of the smallest plan with room, and warns before the subscribers run out", async () => {
+		const { getUpgradePlan, getUpgradeHref } = m.plans;
+		const free = { emailsSent: 700, emailsLimit: 10_000, subscribers: 2_300, subscribersLimit: 2_500 };
+		assert.equal(getUpgradePlan(free).id, "starter");
+		assert.equal(getUpgradeHref(free), "/billing/checkout?plan=starter");
+		assert.equal(getUpgradePlan({ ...free, subscribers: 4_500 }).id, "growth", "Starter's 5,000 leaves too little room");
+		assert.equal(getUpgradeHref({ emailsSent: 0, emailsLimit: 2_000_000, subscribers: 0, subscribersLimit: 400_000 }), "/billing");
+
+		const BannerUsage = (await import("../components/BannerUsage.jsx")).default;
+		const banner = await prerender(createElement(BannerUsage, { usage: free }));
+		assert.match(textOf(banner), /You have 2,300 of your plan's 2,500 subscribers\./);
+		assert.match(banner, /href="\/billing\/checkout\?plan=starter"/);
+		assert.match(textOf(banner), /Upgrade to Starter/);
+		assert.equal(await prerender(createElement(BannerUsage, { usage: { ...free, subscribers: 100 } })), "", "nothing to say far from the limits");
+	});
+});
+
 describe("the first campaigns of a Free account", () => {
 	test("go to 500 people at most each: 501 is refused with the numbers, 500 goes", async () => {
 		const over = await customer("start-over@example.com", { contacts: 501 });

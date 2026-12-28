@@ -3,7 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getWelcomePauseNotice } from "@/lib/account-state";
 import { formatNumber, formatUsdCents } from "@/lib/format";
-import { EXTRA_EMAILS } from "@/lib/plans";
+import { EXTRA_EMAILS, getUpgradeHref, getUpgradePlan } from "@/lib/plans";
 
 // Shown near or over a plan limit: campaign sends stop at the limit, and so do welcome emails; signups don't.
 // isWelcomePaused: the month's emails are used up while a newsletter has its welcome email on.
@@ -20,11 +20,16 @@ export default function BannerUsage({ usage, isWelcomePaused = false, lapsedPlan
 			</p>
 			{hasUpgradeLink && (
 				<Button asChild size="sm">
-					<Link href="/billing">Upgrade</Link>
+					<Link href={getUpgradeHref(usage)}>{lapsedPlan ? "Upgrade" : getUpgradeLabel(usage)}</Link>
 				</Button>
 			)}
 		</div>
 	);
+}
+
+function getUpgradeLabel(usage) {
+	const plan = getUpgradePlan(usage);
+	return plan ? `Upgrade to ${plan.name}` : "Upgrade";
 }
 
 function getMessage(usage, isWelcomePaused, lapsedPlan) {
@@ -60,6 +65,9 @@ function getUsageMessage(usage, isWelcomePaused) {
 	}
 	if (extraEmailsLimit && emailsSent >= emailsLimit) {
 		return `Your plan's ${formatNumber(emailsLimit)} emails are used up, so you're sending extra emails at ${formatUsdCents(EXTRA_EMAILS.pricePerThousand)} per 1,000, up to ${formatNumber(extraEmailsLimit)} this month.`;
+	}
+	if (subscribersLimit && subscribers >= subscribersLimit * 0.9) {
+		return `You have ${formatNumber(subscribers)} of your plan's ${formatNumber(subscribersLimit)} subscribers. Past it, campaigns can't go out until you upgrade.`;
 	}
 	if (emailsSent >= emailsLimit * 0.9) {
 		return `You've sent ${formatNumber(emailsSent)} of your ${formatNumber(emailsLimit)} emails this month.`;
