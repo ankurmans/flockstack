@@ -10,6 +10,7 @@ import { isDisposableDomain } from "@/lib/disposable-domains";
 import { getCanonicalEmail } from "@/lib/email-aliases";
 import { isExpiredOAuthQuery, readOAuthQueryField } from "@/lib/oauth-rules";
 import { getClientIp, isRateLimited } from "@/lib/rate-limit";
+import { verifyTurnstile } from "@/lib/turnstile";
 import { normalizeEmail, toSafeNextPath } from "@/lib/validation";
 
 const CODES_PER_IP = { name: "signin-code-ip", limit: 10, window: "15 m" };
@@ -32,8 +33,13 @@ export async function sendSigninCode(_state, formData) {
 	}
 	if (!isEmailAllowed(email)) return { error: SIGNIN_NOT_ALLOWED_MESSAGE };
 	// No code to a throwaway inbox that can't sign up anyway; one that has an account from before still signs in.
-	if (isCloud() && isDisposableDomain(email.split("@")[1]) && !(await findUserByEmail(email))) {
+	const isNew = !(await findUserByEmail(email));
+	if (isCloud() && isNew && isDisposableDomain(email.split("@")[1])) {
 		return { error: SIGNUP_ERRORS.email_disposable };
+	}
+	// Only a new email is checked: someone who has an account signs in as before.
+	if (isNew && !(await verifyTurnstile(formData.get("cf-turnstile-response"), ip))) {
+		return { error: "Check the box to show you're not a bot, then try again." };
 	}
 	try {
 		await sendSigninCodeEmail(email);
