@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { sendSigninCode, verifySigninCode } from "@/app/signin/actions";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,17 @@ export default function FormSignin({ next, oauthQuery, turnstileSiteKey = null }
 	const [sent, sendAction, isSending] = useActionState(sendSigninCode, null);
 	const [checked, verifyAction, isVerifying] = useActionState(verifySigninCode, null);
 	const [dismissed, setDismissed] = useState(null);
-	// Each answer used up the bot check's token: a new round renders a fresh one.
+	// Each try uses up the bot check's token: a new round renders a fresh one.
 	const [round, setRound] = useState(0);
-	useEffect(() => setRound((value) => value + 1), [sent]);
+	const send = (formData) => {
+		setRound((value) => value + 1);
+		return sendAction(formData);
+	};
 	const email = sent?.email && sent !== dismissed ? sent.email : null;
 
 	if (!email) {
 		return (
-			<form action={sendAction} data-goal="signup_started" className="flex flex-col gap-3">
+			<form action={send} data-goal="signup_started" className="flex flex-col gap-3">
 				<Input
 					name="email"
 					type="email"
@@ -74,7 +77,7 @@ export default function FormSignin({ next, oauthQuery, turnstileSiteKey = null }
 				>
 					Use another email
 				</button>
-				<form action={sendAction} className="flex flex-col items-end gap-2">
+				<form action={send} className="flex flex-col items-end gap-2">
 					<input type="hidden" name="email" value={email} />
 					{turnstileSiteKey && <WidgetTurnstile key={round} siteKey={turnstileSiteKey} />}
 					<button
