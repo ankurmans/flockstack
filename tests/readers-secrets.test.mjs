@@ -68,6 +68,6 @@ describe("the secrets script", () => {
 	});
 
 	test("suggests the region's non-secret defaults", () => {
-		for (const expected of ['us:APP_URL) echo "https://flockstack.io"', 'eu:APP_URL) echo "https://eu.flockstack.io"', 'eu:SES_REGION) echo "eu-west-1"', 'us:ARCHIVE_CNAME_TARGET) echo "sites.flockstack.io"', 'eu:ARCHIVE_CNAME_TARGET) echo "sites-eu.flockstack.io"']) assert.ok(script.includes(expected), expected);
+		for (const expected of ['us:APP_URL) echo "https://flockstack.io"', 'eu:APP_URL) echo "https://eu.flockstack.io"', 'eu:SES_REGION) echo "us-east-2"', 'us:ARCHIVE_CNAME_TARGET) echo "sites.flockstack.io"', 'eu:ARCHIVE_CNAME_TARGET) echo "sites-eu.flockstack.io"']) assert.ok(script.includes(expected), expected);
 	});
 });

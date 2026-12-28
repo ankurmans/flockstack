@@ -58,7 +58,7 @@ describe("/docs/regions", () => {
 			"Cloudflare D1 database",
 			"EU jurisdiction",
 			"Cloudflare R2 bucket",
-			"Amazon SES in eu-west-1",
+			"Amazon SES in us-east-2 (Ohio), in the United States",
 			"Upstash QStash in its EU region",
 			"Upstash QStash in its US region",
 			"Polar or Stripe",

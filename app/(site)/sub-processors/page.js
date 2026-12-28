@@ -22,7 +22,7 @@ export default function SubProcessorsPage() {
 				<p>
 					Your data is stored in the region you chose when you signed up. We say stored in the EU for the European Union region, and no more:
 					the code runs close to the visitor, and logs and billing are not limited to it. <LinkInline href="/docs/regions">The regions page</LinkInline>{" "}
-					has the full list. Subscribers&apos; emails are sent by Amazon SES in the region of the creator&apos;s account.
+					has the full list. Every email, from either region, is sent by Amazon SES in the United States.
 				</p>
 				<TableServices rows={SUBPROCESSORS} />
 			</SectionLegal>
