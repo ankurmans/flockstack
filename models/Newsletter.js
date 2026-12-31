@@ -82,6 +82,8 @@ const newsletterSchema = new mongoose.Schema(
 			publisher: { type: String, trim: true },
 			// The issue's share card (app/archive/[slug]/og) at the top of each email. A campaign's issueCard overrides it.
 			issueCard: { type: Boolean },
+			// An illustrated cover for each issue a briefing writes, in place of the plain share card (docs/COVERS-DESIGN.md).
+			covers: { type: Boolean },
 		},
 		// The website's navigation bar, in order (lib/site-navigation.js). id: stable, so reordering keeps an item's identity.
 		navigation: [

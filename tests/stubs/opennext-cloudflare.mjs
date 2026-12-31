@@ -70,6 +70,11 @@ export function setImagesBound(value) {
 	hasImages = value;
 }
 
+// The Images binding: the bytes it answers with for any picture, or null for a server without it.
+let transformed = null;
+export function setImageTransform(value) { transformed = value; }
+const imageTransform = { input: () => ({ output: async () => ({ response: () => new Response(transformed) }) }) };
+
 export async function getCloudflareContext() {
-	return { env: { ...(hasFiles && { FILES: bucket }), ...(hasImages && { IMAGES: imagesBucket }), ...(ai && { AI: ai }), ...(collaborationStorage && { COLLABORATION_STORAGE: collaborationStorage }) }, cf };
+	return { env: { ...(hasFiles && { FILES: bucket }), ...(hasImages && { IMAGES: imagesBucket }), ...(ai && { AI: ai }), ...(transformed && { IMAGE_TRANSFORM: imageTransform }), ...(collaborationStorage && { COLLABORATION_STORAGE: collaborationStorage }) }, cf };
 }

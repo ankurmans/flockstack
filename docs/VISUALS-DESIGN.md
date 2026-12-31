@@ -56,6 +56,7 @@ key of its id when one matches, else `generic`.
 
 ## Settings and parity
 
+- Issues a briefing writes can have an illustrated cover in place of the card (`brand.covers`): [COVERS-DESIGN.md](COVERS-DESIGN.md).
 - Newsletter `brand.issueCard` (boolean) and campaign `issueCard` (true, false or null to follow the newsletter), through
   update_newsletter, create_campaign and update_campaign, with dashboard, REST and MCP parity.
 - Briefing section `icon` through create_briefing and update_briefing, shown in the dashboard section editor.

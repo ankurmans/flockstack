@@ -205,7 +205,7 @@ describe("saving a brand", () => {
 		const user = await customer();
 		const created = await callApi("POST", "/api/v1/newsletters", { key: user.key, body: { name: "Brand notes" } });
 		assert.equal(created.status, 201);
-		const plain = { headerUrl: "", emailLogo: false, publisher: "", issueCard: null };
+		const plain = { headerUrl: "", emailLogo: false, publisher: "", issueCard: null, covers: false };
 		assert.deepEqual(created.body.brand, { theme: "classic", fontPair: "sans", ...plain }, "a new newsletter starts plain");
 
 		const saved = await patch(user, created.body.slug, { accentColor: "#1d4ed8", brand: { theme: "bold", fontPair: "serif" } });

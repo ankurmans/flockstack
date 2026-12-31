@@ -1,8 +1,8 @@
 import { getArchiveIssue, getArchiveNewsletter } from "@/lib/archive-data";
-import { FALLBACK_CARD_PNG, drawShareCard } from "@/lib/card-images";
+import { FALLBACK_CARD_PNG, drawIssueCover, drawShareCard } from "@/lib/card-images";
 import { connectDb } from "@/lib/db";
 import { isCardSignature } from "@/lib/issue-card";
-import { getRenderedImage } from "@/lib/rendered-images";
+import { getImageType, getRenderedImage, readStoredImage, toJpeg } from "@/lib/rendered-images";
 import { getCardInputs, getCardKey, hashCardInputs } from "@/lib/share-card";
 import Campaign from "@/models/Campaign";
 import Newsletter from "@/models/Newsletter";
@@ -13,10 +13,10 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 const CURRENT = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 const FALLBACK = "public, max-age=300";
 const NEWSLETTER_FIELDS = "accountId name slug archiveHost mount imageUrl description accentColor brand privateArchive";
-const ISSUE_FIELDS = "subject format markdown html startedAt sentAt";
+const ISSUE_FIELDS = "subject format markdown html startedAt sentAt cover";
 
-function png(bytes, cacheControl) {
-	return new Response(bytes, { headers: { "Content-Type": "image/png", "Cache-Control": cacheControl } });
+function image(bytes, cacheControl) {
+	return new Response(bytes, { headers: { "Content-Type": getImageType(bytes), "Cache-Control": cacheControl } });
 }
 
 // An email's card (lib/issue-card.js): its campaign by ID with the link's signature, whatever its status, so a draft's test email
@@ -39,14 +39,21 @@ async function loadPageCard(slug, postSlug) {
 	return issue ? { newsletter, issue } : null;
 }
 
+async function drawCover(inputs) {
+	const art = await readStoredImage(inputs.cover.art);
+	if (!art) throw new Error(`The cover's picture ${inputs.cover.art} is not stored`);
+	return toJpeg(await drawIssueCover(inputs, art));
+}
+
 async function drawStored(newsletter, inputs) {
 	const hash = hashCardInputs(inputs);
-	const { bytes } = await getRenderedImage(getCardKey(newsletter._id, hash), () => drawShareCard(inputs));
+	const { bytes } = await getRenderedImage(getCardKey(newsletter._id, hash), () => (inputs.cover ? drawCover(inputs) : drawShareCard(inputs)));
 	return { bytes, hash };
 }
 
 // The share card of the archive home and of each issue without a picture of its own (docs/VISUALS-DESIGN.md): drawn once, kept
-// in the IMAGES bucket by the hash of what it shows. A card that can't be drawn answers the newsletter's own card, and that failing
+// in the IMAGES bucket by the hash of what it shows. An issue with an illustrated cover (docs/COVERS-DESIGN.md) answers that, and its
+// plain card when the cover can't be drawn. A card that can't be drawn answers the newsletter's own card, and that failing
 // a plain gray one: a social preview or an email never gets an error for an image.
 export async function GET(request, { params }) {
 	const { slug } = await params;
@@ -57,14 +64,19 @@ export async function GET(request, { params }) {
 
 	try {
 		const { bytes, hash } = await drawStored(newsletter, getCardInputs(newsletter, issue));
-		return png(bytes, search.get("v") === hash ? IMMUTABLE : CURRENT);
+		return image(bytes, search.get("v") === hash ? IMMUTABLE : CURRENT);
 	} catch (error) {
 		console.error(`The share card of ${slug} couldn't be drawn`, error);
 	}
 	try {
-		if (issue) return png((await drawStored(newsletter, getCardInputs(newsletter, null))).bytes, FALLBACK);
+		if (issue?.cover) return image((await drawStored(newsletter, getCardInputs(newsletter, { ...issue, cover: undefined }))).bytes, FALLBACK);
+	} catch (error) {
+		console.error(`The plain card of ${slug} couldn't be drawn`, error);
+	}
+	try {
+		if (issue) return image((await drawStored(newsletter, getCardInputs(newsletter, null))).bytes, FALLBACK);
 	} catch (error) {
 		console.error(`The default share card of ${slug} couldn't be drawn`, error);
 	}
-	return png(FALLBACK_CARD_PNG, FALLBACK);
+	return image(FALLBACK_CARD_PNG, FALLBACK);
 }

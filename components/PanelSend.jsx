@@ -4,7 +4,7 @@ import FormCampaignLists from "@/components/FormCampaignLists";
 import { CalendarClock, Loader2, Send } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { setCampaignFromName, setCampaignIssueCard, setCampaignPublishTo, setCampaignShareButtons } from "@/app/(app)/campaigns/actions";
+import { setCampaignCover, setCampaignFromName, setCampaignIssueCard, setCampaignPublishTo, setCampaignShareButtons } from "@/app/(app)/campaigns/actions";
 import AvatarNewsletter from "@/components/AvatarNewsletter";
 import CardAbTest from "@/components/CardAbTest";
 import CardSettings from "@/components/CardSettings";
@@ -166,6 +166,20 @@ export default function PanelSend({
 						<ChoiceOverride campaignId={campaign._id} value={campaign.issueCard} isNewsletterOn={isIssueCardOn(newsletter, { source: campaign.source, externalId: campaign.externalId })} onLabel="Card on" ariaLabel="The issue card at the top of the email" save={setCampaignIssueCard} />
 					</RowCampaign>
 				)}
+				{archiveUrlBase && !campaign.resend?.of && newsletter.brand?.covers && campaign.cover?.art && (
+					<RowCampaign label="Cover">
+						<ChoiceOverride
+							campaignId={campaign._id}
+							value={!campaign.cover.isHidden}
+							choices={[
+								{ value: "true", label: "Illustrated cover" },
+								{ value: "false", label: "Plain card" },
+							]}
+							ariaLabel="The picture at the top of the email, on the website and in link previews"
+							save={setCampaignCover}
+						/>
+					</RowCampaign>
+				)}
 				{archiveUrlBase && !campaign.resend?.of && (
 					<RowCampaign label="Web page">
 						<InputCampaignSlug
@@ -318,12 +332,13 @@ function ChoicePublishTo({ campaign, isWebsiteOn }) {
 
 // Something in this issue's email header (share buttons, the issue card): the newsletter's setting, or on or off for this issue.
 // Saved as it's picked.
-function ChoiceOverride({ campaignId, value: saved, isNewsletterOn, onLabel, ariaLabel, save }) {
+// choices: for a setting that has no newsletter-wide default to follow.
+function ChoiceOverride({ campaignId, value: saved, isNewsletterOn, onLabel, choices: ownChoices, ariaLabel, save }) {
 	const router = useRouter();
 	const toastError = useToastError();
 	const [isPending, startTransition] = useTransition();
 	const current = typeof saved === "boolean" ? String(saved) : "default";
-	const choices = [
+	const choices = ownChoices ?? [
 		{ value: "default", label: isNewsletterOn ? "Newsletter setting (on)" : "Newsletter setting (off)" },
 		{ value: "true", label: onLabel },
 		{ value: "false", label: "Off" },
