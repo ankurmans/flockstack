@@ -161,6 +161,7 @@ The two regions use different subdomains and different secrets and never share a
 | `CREDENTIALS_ENCRYPTION_KEY` | secret on the app, the API Worker and the briefings Worker, one value per region | its own value |
 | `BRIEFINGS_ENABLED` | `--var` on the app and the API Worker, set by `deploy-all` while the setting says `true` | the same |
 | `BRIEFINGS_DISABLED` | optional, on the briefings Worker only: `true` stops the ticks | the same |
+| `SEC_CONTACT_EMAIL` | optional, on the briefings Worker only: the contact address the SEC asks automated readers for. Set with `npx wrangler secret put SEC_CONTACT_EMAIL --config workers/briefings/wrangler.jsonc`; without it an "SEC raise filings" section stays empty | the same |
 | Routes, `workers.dev`, queues, R2 | none (its `fetch` answers 404 to everything but `/__briefings/health`) | none |
 
 `CREDENTIALS_ENCRYPTION_KEY` also encrypts PostShiba's SMTP passwords and the Postmaster Tools connection, so the app may have it already. The script never replaces it without `--rotate`, and replacing it makes everything encrypted with the old value unreadable.

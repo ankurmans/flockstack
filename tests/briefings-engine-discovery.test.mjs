@@ -108,7 +108,7 @@ describe("the adapters", () => {
 			if (status === "402") assert.equal(error.scope, "day", "a 402 is the day's free allowance: never the wallet");
 			if (status === "429") assert.deepEqual([error.scope, error.retryAfterMs], ["minute", 7000]);
 		}
-		assert.deepEqual([m.tinyfish.limits, m.tinyfish.fetchLimits], [{ minute: 30, hour: 500 }, { minute: 150, day: 1000 }]);
+		assert.deepEqual([m.tinyfish.limits, m.tinyfish.fetchLimits], [{ minute: 30, hour: 500 }, { minute: 150, day: 250 }]);
 	});
 
 	test("TinyFish Fetch: one URL as Markdown with its links; a bot block or login wall is a refusal, not text", async () => {

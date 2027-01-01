@@ -33,12 +33,24 @@ function readSections(values) {
 				id,
 				title: String(section.title),
 				purpose: String(section.purpose ?? ""),
-				format: section.format === "sentences" ? "sentences" : "one-liners",
+				format: ["sentences", "hiring", "filings"].includes(section.format) ? section.format : "one-liners",
 				maxItems: Number(section.maxItems),
 				budgetShare: optional(section.budgetShare),
 				priority: optional(section.priority),
 				icon: section.icon ? String(section.icon) : null,
 			};
+		});
+}
+
+// One careers page a line: the company, then its address.
+function readJobBoards(value) {
+	return String(value ?? "")
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.map((line) => {
+			const at = line.indexOf("https://");
+			return at < 0 ? { company: line, url: line } : { company: line.slice(0, at).replace(/[\s,|]+$/, ""), url: line.slice(at).trim() };
 		});
 }
 
@@ -65,6 +77,7 @@ function readBriefing(values) {
 		discovery: {
 			searchKeyId: values?.searchKeyId ? String(values.searchKeyId) : null,
 			candidateFeedKeyId: values?.candidateFeedKeyId ? String(values.candidateFeedKeyId) : null,
+			jobBoards: readJobBoards(values?.jobBoards),
 			lookbackHours: readHours(values?.lookbackHours),
 			mondayLookbackHours: readHours(values?.mondayLookbackHours),
 		},
