@@ -15,7 +15,7 @@ const briefingRunSchema = new mongoose.Schema(
 		isManual: { type: Boolean, default: false },
 		stage: { type: String, enum: BRIEFING_STAGES, default: "discover" },
 		status: { type: String, enum: BRIEFING_RUN_STATUSES, default: "running" },
-		counts: { queries: { type: Number, default: 0 }, results: { type: Number, default: 0 }, candidates: { type: Number, default: 0 }, fresh: { type: Number, default: 0 }, groups: { type: Number, default: 0 }, shortlisted: { type: Number, default: 0 }, picked: { type: Number, default: 0 } },
+		counts: { queries: { type: Number, default: 0 }, results: { type: Number, default: 0 }, candidates: { type: Number, default: 0 }, fresh: { type: Number, default: 0 }, groups: { type: Number, default: 0 }, shortlisted: { type: Number, default: 0 }, picked: { type: Number, default: 0 }, repeats: { type: Number, default: 0 } },
 		queries: [{ _id: false, text: String, angle: String }],
 		// A limit hit, a path robots.txt refused, a provider error: what discovery could not do, for the owner's email.
 		discoveryNotes: [{ _id: false, provider: String, problem: String, scope: String, until: Date }],
