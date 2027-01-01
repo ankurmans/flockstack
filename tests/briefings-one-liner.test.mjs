@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 const { extractOneLiner } = await import("../lib/briefings/extract.js");
+const { NOTHING_HAPPENED } = await import("../lib/briefings/sections.js");
+const { readablePage } = await import("../lib/briefings/readable.js");
+const { isListPage } = await import("../lib/briefings/urls.js");
 
 const story = { key: "s1", title: "A story", sources: [{ url: "https://news.example.com/story" }] };
 const extract = (answer, head = "") =>
@@ -29,4 +32,23 @@ test("on an undated page, a day long before the window is old news", async () =>
 	assert.ok((await extract({ entities: ["Acme"], date: "January 1, 2027" })).record);
 	assert.ok((await extract({ entities: ["Acme"], date: "third quarter 2026" })).record);
 	assert.ok((await extract({ entities: ["Acme"], date: "September 30, 2026" }, '<meta property="article:published_time" content="2026-12-31T09:00:00Z">')).record, "the page's own date is trusted");
+});
+
+test("a lead that says nothing happened is recognised, and one with news is not", () => {
+	assert.match("## Lead\n\nNo commercial\u2011line announcements or capacity moves were reported on Jan 1 2027.", NOTHING_HAPPENED);
+	assert.match("There were no new filings released today.", NOTHING_HAPPENED);
+	assert.doesNotMatch("## Lead\n\n**Howden** reported that pricing fell 15%.", NOTHING_HAPPENED);
+	assert.doesNotMatch("North American rates fell, Howden reported.", NOTHING_HAPPENED);
+});
+
+test("entries each under their own date are a list, unless the page is an article", () => {
+	const body = ["December 30, 2026", "December 23, 2026", "Monday, December 21, 2026"].map((day, i) => `<p>${day}</p><p>Entry number ${i} about a company.</p>`).join("");
+	const read = (head) => readablePage(`<html><head>${head}</head><body><article>${body}</article></body></html>`, "https://news.example.com/news/one").isList;
+	assert.equal(read(""), true);
+	assert.equal(read('<meta property="og:type" content="article">'), false);
+});
+
+test("a home page with a tracking query is still a home page, and a numbered post is not", () => {
+	assert.equal(isListPage("https://dfs.example.gov/?a1=8&footer=0"), true);
+	assert.equal(isListPage("https://blog.example.com/?p=123"), false);
 });
