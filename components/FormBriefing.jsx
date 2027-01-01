@@ -40,6 +40,7 @@ function fromBriefing(briefing, defaultTimeZone, defaultEmail) {
 		blockedHosts: (briefing?.blockedHosts ?? []).join("\n"),
 		searchKeyId: briefing?.discovery.searchKey?.keyId ?? "",
 		candidateFeedKeyId: briefing?.discovery.candidateFeedKey?.keyId ?? "",
+		jobBoards: (briefing?.discovery.jobBoards ?? []).map(({ company, url }) => `${company}, ${url}`).join("\n"),
 		lookbackHours: briefing?.discovery.lookbackHours ?? 30,
 		mondayLookbackHours: briefing?.discovery.mondayLookbackHours ?? 72,
 		days: briefing?.schedule.days ?? [1, 2, 3, 4, 5],
@@ -162,6 +163,9 @@ export default function FormBriefing({ newsletterId, briefing, keys, languages, 
 						))}
 					</select>
 				</RowSettings>
+				<RowSettings label="Job boards" hint="For a Job postings section. One company a line: its name, then its careers page on Greenhouse, Ashby, Lever or Workday." isLabel>
+					<Textarea value={draft.jobBoards} onChange={(event) => set("jobBoards", event.target.value)} rows={4} placeholder="Example Insurance, https://jobs.ashbyhq.com/example" />
+				</RowSettings>
 				<RowSettings label="Look back" hint="How many hours of news a run reads. Older items are dropped; Monday's runs read longer to cover the weekend.">
 					<div className="flex flex-wrap items-center gap-2 text-sm">
 						<Input type="number" min={1} max={168} value={draft.lookbackHours} onChange={(event) => set("lookbackHours", event.target.value)} className="w-20" aria-label="Hours to look back" />
@@ -273,7 +277,7 @@ export default function FormBriefing({ newsletterId, briefing, keys, languages, 
 			</CardSettings>
 
 			<CardSettings title="Sections">
-				<RowSettings label="Layout" hint="Optional, up to 12, in reading order. Each story goes into the section whose purpose it fits; a section with no story is left out. Its icon shows beside its heading in the email and on the web page. Budget shares are percents of the extract and write budget, split evenly when none is given; priority 1 is written first when the budget runs short.">
+				<RowSettings label="Layout" hint="Optional, up to 16, in reading order. Each story goes into the section whose purpose it fits; a section with no story is left out. Its icon shows beside its heading in the email and on the web page. Budget shares are percents of the extract and write budget, split evenly when none is given; priority 1 is written first when the budget runs short.">
 					{draft.sections.map((section, index) => (
 						<span key={index} className="flex flex-col gap-2 rounded-lg p-3 shadow-border">
 							<span className="flex flex-wrap gap-2">
@@ -281,6 +285,7 @@ export default function FormBriefing({ newsletterId, briefing, keys, languages, 
 								<select value={section.format} onChange={(event) => setSection(index, { format: event.target.value })} className={SELECT} aria-label="Format">
 									<option value="one-liners">One-liners</option>
 									<option value="sentences">Sentences</option>
+									<option value="hiring">Job postings</option>
 								</select>
 								<Button type="button" variant="ghost" size="icon" aria-label="Move up" disabled={index === 0} onClick={() => moveSection(index, -1)}>
 									<ArrowUp />
@@ -297,11 +302,11 @@ export default function FormBriefing({ newsletterId, briefing, keys, languages, 
 								<SelectSectionIcon sectionId={section.id ?? toSectionId(section.title)} title={section.title} value={section.icon} onChange={(icon) => setSection(index, { icon })} />
 								<Input type="number" min={1} max={25} value={section.maxItems} onChange={(event) => setSection(index, { maxItems: event.target.value })} className="w-24" aria-label="Most items" title="Most items" />
 								<Input type="number" min={0} max={100} value={section.budgetShare} onChange={(event) => setSection(index, { budgetShare: event.target.value })} placeholder="Share %" className="w-24" aria-label="Budget share" />
-								<Input type="number" min={1} max={12} value={section.priority} onChange={(event) => setSection(index, { priority: event.target.value })} placeholder="Priority" className="w-24" aria-label="Priority" />
+								<Input type="number" min={1} max={16} value={section.priority} onChange={(event) => setSection(index, { priority: event.target.value })} placeholder="Priority" className="w-24" aria-label="Priority" />
 							</span>
 						</span>
 					))}
-					{draft.sections.length < 12 && (
+					{draft.sections.length < 16 && (
 						<Button type="button" variant="outline" size="sm" className="self-start" onClick={() => set("sections", [...draft.sections, { title: "", purpose: "", format: "one-liners", maxItems: 5, budgetShare: "", priority: "", icon: null }])}>
 							<Plus data-icon="inline-start" />
 							Add a section

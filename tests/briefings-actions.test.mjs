@@ -143,7 +143,7 @@ describe("managing a briefing", () => {
 		assert.deepEqual(briefing.brief, { ...BRIEF, examples: [{ url: "https://news.example.com/a-good-one", note: "Numbers and a named source" }] });
 		assert.deepEqual(briefing.trustedOutlets, ["news.example.com", "blog.example.org"]);
 		assert.deepEqual(briefing.blockedHosts, ["paywalled.example.net"]);
-		assert.deepEqual(briefing.discovery, { searchKey: null, candidateFeedKey: null, maxQueries: 16, resultsPerQuery: 10, maxCandidates: 300, shortlist: 40, followLinks: 5, discoveryBudgetUsd: 0, lookbackHours: 30, mondayLookbackHours: 72 });
+		assert.deepEqual(briefing.discovery, { searchKey: null, candidateFeedKey: null, jobBoards: [], maxQueries: 16, resultsPerQuery: 10, maxCandidates: 300, shortlist: 40, followLinks: 5, discoveryBudgetUsd: 0, lookbackHours: 30, mondayLookbackHours: 72 });
 		assert.deepEqual(briefing.stories, { minFull: 6, maxFull: 10, briefItems: 10 });
 		assert.deepEqual(briefing.stepBudgets, { query: 5, triage: 10, extract: 35, write: 20, check: 15, translate: 15 });
 		assert.deepEqual(briefing.schedule, { days: [1, 5], time: "06:00", timeZone: "Europe/Paris" });
@@ -486,7 +486,7 @@ describe("sections", () => {
 	test("refuses sections the rules don't allow, saying why", async () => {
 		const one = (change) => [{ ...SECTIONS[1], ...change }];
 		const refusals = [
-			[Array.from({ length: 13 }, (_, index) => ({ id: `s${index}`, title: `S${index}`, format: "one-liners", maxItems: 1 })), /sections/],
+			[Array.from({ length: 17 }, (_, index) => ({ id: `s${index}`, title: `S${index}`, format: "one-liners", maxItems: 1 })), /sections/],
 			[one({ id: "Deal Flow" }), /lower-case letters, digits and dashes/],
 			[one({ id: "-deals" }), /lower-case letters/],
 			[[SECTIONS[0], { ...SECTIONS[1], id: "lead" }], /Section 2: another section has the id lead/],
@@ -499,7 +499,7 @@ describe("sections", () => {
 			[one({ budgetShare: 12.5 }), /budgetShare/],
 			[[{ ...SECTIONS[0], budgetShare: 60 }, { ...SECTIONS[1], budgetShare: 41 }], /add up to 100 at most, not 101/],
 			[one({ priority: 0 }), /priority/],
-			[one({ priority: 13 }), /priority/],
+			[one({ priority: 17 }), /priority/],
 		];
 		for (const [sections, pattern] of refusals) {
 			const response = await t.api(user.key, "PATCH", `/briefings/${briefing.id}`, { sections });

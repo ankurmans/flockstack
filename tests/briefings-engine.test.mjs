@@ -1475,6 +1475,26 @@ describe("sections", () => {
 		assert.equal(claimCalls.length, 3, "one batched claim check per written section");
 	});
 
+	test("a hiring section is written from the job boards: no model call, in its place in the issue, and remembered", async () => {
+		const posted = (title) => ({ title, location: "Chicago, IL", jobUrl: `https://jobs.ashbyhq.com/acme/${encodeURIComponent(title)}`, publishedAt: new Date(NOW - 24 * 60 * 60_000).toISOString() });
+		const sections = [...SECTIONS, { id: "hiring", title: "Hiring", format: "hiring", maxItems: 3, budgetShare: 0, priority: 5, purpose: "" }];
+		const world = makeWorld({ pages: sectionPages });
+		const fetchImpl = async (input, init) => (String(input?.url ?? input).startsWith("https://api.ashbyhq.com/") ? Response.json({ jobs: [posted("Surety Underwriter"), posted("Senior Surety Underwriter")] }) : world.fetchImpl(input, init));
+		const { briefing } = await makeBriefing({ sections, discovery: { jobBoards: [{ company: "Acme", url: "https://jobs.ashbyhq.com/acme" }] } });
+		const delivery = makeDelivery();
+		await tick({ world: { ...world, fetchImpl }, delivery, items: ITEMS });
+		const run = await runOf(briefing);
+		assert.equal(run.status, "drafted", run.error);
+		const { markdown } = delivery.issues[0];
+		assert.match(markdown, /## Hiring\n\n- \*\*Acme\*\* posted 2 new surety roles, among them .+\(\[jobs\.ashbyhq\.com\]/);
+		assert.deepEqual(run.sections.find(({ id }) => id === "hiring") && [run.sections.at(-1).status, run.sections.at(-1).items], ["written", 1]);
+		assert.ok(!run.checks.some(({ id, status }) => id.startsWith("hiring/") && status !== "pass"), JSON.stringify(run.checks));
+		const assignment = world.requests.find(({ url, body }) => url.endsWith("/systemone") && Object.values(body.questions).some(({ type }) => type === "choice"));
+		assert.ok(!("hiring" in Object.values(assignment.body.questions)[0].criteria), "no news story is sorted into it");
+		assert.equal(world.requests.filter(({ url, body }) => url.endsWith("/systemone") && body.state?.claims).length, 3, "its lines are not claim checked");
+		assert.ok((await m.BriefingSeen.countDocuments({ accountId: briefing.accountId, briefingId: briefing._id })) >= 3);
+	});
+
 	test("a section cut off at its cap is asked again with twice the room, and fails with the reason when cut off again", async () => {
 		const asked = [];
 		const world = makeWorld({

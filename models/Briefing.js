@@ -34,6 +34,8 @@ const briefingSchema = new mongoose.Schema(
 			discoveryBudgetUsd: { type: Number },
 			lookbackHours: { type: Number },
 			mondayLookbackHours: { type: Number },
+			// The careers pages a hiring section reads: [{ company, url }].
+			jobBoards: { type: [{ _id: false, company: { type: String, required: true }, url: { type: String, required: true } }], default: undefined },
 		},
 		schedule: {
 			// Weekdays, 1 (Monday) to 7 (Sunday).
