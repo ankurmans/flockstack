@@ -113,6 +113,14 @@ export async function setCampaignIssueCard(id, value) {
 	return { ok: true };
 }
 
+// The illustrated cover a briefing gave this issue: shown, or the plain card in its place.
+export async function setCampaignCover(id, isShown) {
+	const { failure } = await runDashboardAction("update_campaign", { id: String(id), showCover: isShown === true });
+	if (failure) return toFormError(failure);
+	revalidatePath(`/campaigns/${id}`);
+	return { ok: true };
+}
+
 // Who the issue goes to, saved before the send so the list cleanup's count follows it.
 export async function setCampaignAudience(id, audience) {
 	const { failure } = await runDashboardAction("update_campaign", { id: String(id), audience: readAudience(audience) });

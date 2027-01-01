@@ -329,6 +329,12 @@ export default function FormNewsletter({
 						At the top of each email
 					</span>
 				</Field>
+				<Field label="Illustrated covers" hint="A paper-collage cover with a short headline, drawn by AI for each issue a briefing writes. It takes the place of the plain card in the email, on the website and in link previews." as="div">
+					<span className="flex items-center gap-2 text-sm">
+						<Switch name="covers" checked={draft.isCovers} onCheckedChange={(isChecked) => set("isCovers", isChecked)} aria-label="Draw a cover for each issue a briefing writes" />
+						Draw a cover for each briefing issue
+					</span>
+				</Field>
 				<PreviewBrand newsletter={brandPreview} />
 			</Section>
 

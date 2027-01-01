@@ -43,6 +43,7 @@ describe("share images", () => {
 	test("carry the fonts in assets/fonts, byte for byte", async () => {
 		assert.deepEqual(Buffer.from(m.fonts.GEIST_REGULAR, "base64"), await readFile(join(ROOT, "assets/fonts/Geist-Regular.ttf")), "run node scripts/make-og-fonts.mjs");
 		assert.deepEqual(Buffer.from(m.fonts.GEIST_SEMIBOLD, "base64"), await readFile(join(ROOT, "assets/fonts/Geist-SemiBold.ttf")), "run node scripts/make-og-fonts.mjs");
+		assert.deepEqual(Buffer.from(m.fonts.HOST_GROTESK_EXTRABOLD, "base64"), await readFile(join(ROOT, "assets/fonts/HostGrotesk-ExtraBold.ttf")), "run node scripts/make-og-fonts.mjs");
 	});
 
 	test("the docs' card renders at 1200 by 630, on request, so it prints the Worker's own address", async () => {

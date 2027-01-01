@@ -82,7 +82,7 @@ function honestWriter({ full, brief }) {
 const LEVELS = { relevance: 4, usefulness: 4, novelty: 3, primary: 3 };
 
 // The world a run sees, all from memory. requests lists what was asked for, sleeps what the engine waited.
-function makeWorld({ pages = PAGES, robots = {}, addresses = {}, writer = honestWriter, openai, openrouter, typesafe, tinyfish, gdelt, hn, noul = 0.95 } = {}) {
+function makeWorld({ pages = PAGES, robots = {}, addresses = {}, writer = honestWriter, openai, openrouter, typesafe, tinyfish, gdelt, hn, noul = 0.95, cover = {} } = {}) {
 	const requests = [];
 	const sleeps = [];
 	const json = (body, init = {}) => Response.json(body, init);
@@ -157,6 +157,8 @@ function makeWorld({ pages = PAGES, robots = {}, addresses = {}, writer = honest
 			} else if (system.startsWith("You judge candidate stories")) {
 				const stories = JSON.parse(dataBlock(user, "stories"));
 				content = JSON.stringify({ scores: Object.fromEntries(stories.map(({ id, title }) => [id, /acme|bike|zinc|amtrust|hartford/i.test(title) ? { relevance: 100, usefulness: 100, novelty: 100, primary: 100 } : { relevance: 0, usefulness: 0, novelty: 0, primary: 0 }])) });
+			} else if (system.startsWith("You are the art director")) {
+				content = JSON.stringify(cover);
 			} else content = "{}";
 			const usage = { prompt_tokens: 1000, completion_tokens: 200, ...(url.includes("openrouter") && { cost: 0.0123 }) };
 			return json({ choices: [{ message: { content } }], usage });
@@ -229,7 +231,8 @@ async function makeBriefing(overrides = {}) {
 		translate: { keyId: ids.openai, model: "gpt-4o-mini" },
 		...overrides.steps?.(ids),
 	};
-	const { discovery, account: _account, ...rest } = overrides;
+	const { discovery, account: _account, covers, ...rest } = overrides;
+	if (covers) await m.Newsletter.updateOne({ accountId: account._id, _id: newsletter._id }, { $set: { "brand.covers": true } });
 	const briefing = await m.Briefing.create({
 		accountId: account._id,
 		newsletterId: newsletter._id,
@@ -316,6 +319,44 @@ beforeEach(async () => {
 	m.robots.clearRobotsCache();
 	// Each test starts with no run left going by an earlier one.
 	await m.BriefingRun.updateMany({ status: "running" }, { $set: { status: "failed" } }).setOptions({ crossAccount: true });
+});
+
+describe("an illustrated cover (docs/COVERS-DESIGN.md)", () => {
+	const IDEA = { subject: "A black and white halftone battery.", spot: "Its plug is saturated red.", kicker: "Batteries", lines: ["Charged up", "in Ohio"] };
+	const coverCalls = (world) => world.requests.filter(({ body }) => body?.messages?.[0].content.startsWith("You are the art director"));
+
+	test("a newsletter with covers on hands delivery one idea, on the owner's writing key, with the paper picked by the day", async () => {
+		const world = makeWorld({ cover: IDEA });
+		const delivery = makeDelivery();
+		const { briefing } = await makeBriefing({ covers: true });
+		await tick({ world, delivery, ai });
+		const run = await runOf(briefing);
+		assert.equal(delivery.issues.length, 1, run.error);
+		const { paper, ...idea } = delivery.issues[0].cover;
+		assert.deepEqual(idea, IDEA);
+		assert.ok(paper);
+		assert.equal(coverCalls(world).length, 1);
+		assert.ok(run.calls.some(({ step }) => step === "cover"), "its cost is in the run like any step's");
+	});
+
+	test("an idea that doesn't fit twice leaves the issue without one, and says so to the owner", async () => {
+		const world = makeWorld({ cover: { ...IDEA, lines: ["A headline that is far too long", "for a strip"] } });
+		const delivery = makeDelivery();
+		await makeBriefing({ covers: true });
+		await tick({ world, delivery, ai });
+		assert.equal(delivery.issues[0].cover, null);
+		assert.equal(coverCalls(world).length, 2);
+		assert.ok(delivery.issues[0].discoveryNotes.some(({ provider }) => provider === "cover"));
+	});
+
+	test("covers off asks for nothing", async () => {
+		const world = makeWorld({ cover: IDEA });
+		const delivery = makeDelivery();
+		await makeBriefing();
+		await tick({ world, delivery, ai });
+		assert.equal(delivery.issues[0].cover, null);
+		assert.equal(coverCalls(world).length, 0);
+	});
 });
 
 describe("sending by itself, as the engine hands a run to delivery", () => {

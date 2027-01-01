@@ -32,6 +32,8 @@
 	// Workers AI for the help chat's assistant, through AI Gateway's "default" gateway (README, Support assistant).
 	// Without it the help chat doesn't render.
 	"ai": { "binding": "AI" },
+	// Makes an illustrated cover a JPEG (lib/rendered-images.js toJpeg, docs/COVERS-DESIGN.md).
+	"images": { "binding": "IMAGE_TRANSFORM" },
 	// The marketing website, a separate Worker. The router Worker hands it its paths (lib/website-routing.js); this binding stays
 	// for a domain that points straight at this Worker (the rollback) and for the router's fallback. Deploy the website first,
 	// since a deploy that binds a Worker which does not exist fails. Without the binding those paths fall through to the app.
@@ -71,6 +73,8 @@
 				{ "binding": "EXPORTS", "bucket_name": "flockstack-exports-eu", "jurisdiction": "eu" }
 			],
 			"ai": { "binding": "AI" },
+			// Makes an illustrated cover a JPEG (lib/rendered-images.js toJpeg, docs/COVERS-DESIGN.md).
+			"images": { "binding": "IMAGE_TRANSFORM" },
 			"services": [{ "binding": "WEBSITE", "service": "flockstack-website" }],
 			"vars": {
 				"IMAGES_STORAGE": "r2",

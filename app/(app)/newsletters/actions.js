@@ -53,7 +53,7 @@ function readSettings(formData) {
 			headerUrl: readText(formData, "headerUrl"),
 			emailLogo: formData.get("emailLogo") === "on",
 			publisher: readText(formData, "publisher"),
-			...(formData.has("issueCard") && { issueCard: readSwitch(formData, "issueCard") }),
+			...(formData.has("issueCard") && { issueCard: readSwitch(formData, "issueCard"), covers: formData.get("covers") === "on" }),
 		},
 		preferencesLink: formData.get("preferencesLink") === "on",
 		utmLinks: formData.get("utmLinks") === "on",

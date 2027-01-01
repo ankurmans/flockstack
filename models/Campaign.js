@@ -100,6 +100,16 @@ const campaignSchema = new mongoose.Schema(
 		shareButtons: { type: Boolean },
 		// The issue's share card at the top of the email over the newsletter's brand.issueCard: on or off. Without one it follows the newsletter.
 		issueCard: { type: Boolean },
+		// The illustrated cover a briefing gave this issue (docs/COVERS-DESIGN.md): its words, its paper, and where its picture is kept in
+		// the image bucket. Shown while the newsletter's brand.covers is on,
+		// unless isHidden: this issue goes back to its plain card.
+		cover: {
+			paper: { type: String },
+			kicker: { type: String },
+			lines: { type: [String], default: undefined },
+			art: { type: String },
+			isHidden: { type: Boolean },
+		},
 		// Unlisted issues keep their /p/slug page but stay off the archive index.
 		archiveListed: { type: Boolean, default: true },
 		// Email only issues are also unlisted, and have no page at all; web only ones are published without an email.

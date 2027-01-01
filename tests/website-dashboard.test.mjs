@@ -63,10 +63,10 @@ describe("the brand in Settings", () => {
 	test("saves the theme, the fonts, the header and the email logo with the rest of the settings", async () => {
 		const user = await owner();
 		const fields = { id: user.newsletterId, name: "Brand notes", slug: user.slug, fromEmail: `hello@${user.slug}.flockstackmail.com`, postalAddress: "1 Main St, Paris", archiveEnabled: "on" };
-		const result = await as(user, () => m.newsletters.saveNewsletter(null, form({ ...fields, accentColor: "#1d4ed8", theme: "bold", fontPair: "serif", headerUrl: "https://cdn.example.com/h.jpg", emailLogo: "on" })));
+		const result = await as(user, () => m.newsletters.saveNewsletter(null, form({ ...fields, accentColor: "#1d4ed8", theme: "bold", fontPair: "serif", headerUrl: "https://cdn.example.com/h.jpg", emailLogo: "on", issueCard: "", covers: "on" })));
 		assert.equal(result.ok, true, JSON.stringify(result));
 		const stored = await saved(user);
-		assert.deepEqual(stored.brand, { theme: "bold", fontPair: "serif", headerUrl: "https://cdn.example.com/h.jpg", emailLogo: true });
+		assert.deepEqual(stored.brand, { theme: "bold", fontPair: "serif", headerUrl: "https://cdn.example.com/h.jpg", emailLogo: true, covers: true });
 		assert.equal(stored.accentColor, "#1d4ed8");
 
 		const markup = render(await as(user, () => m.settingsPage()));
@@ -76,7 +76,7 @@ describe("the brand in Settings", () => {
 
 		const back = await as(user, () => m.newsletters.saveNewsletter(null, form({ ...fields, theme: "classic", fontPair: "sans", headerUrl: "" })));
 		assert.equal(back.ok, true);
-		assert.deepEqual((await saved(user)).brand, { theme: "classic", fontPair: "sans", emailLogo: false }, "back to the defaults, with the empty header left out");
+		assert.deepEqual((await saved(user)).brand, { theme: "classic", fontPair: "sans", emailLogo: false, covers: true }, "back to the defaults, with the empty header left out, and covers as they were: this form has no switch for them");
 	});
 
 	test("refuses a header that isn't an https address, and says why", async () => {
