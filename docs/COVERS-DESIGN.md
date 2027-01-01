@@ -24,7 +24,8 @@ issue list, the issue's page and its link previews all show it with no code of t
 
 ## What can go wrong
 
-An issue never waits or fails for its cover. When the idea doesn't fit the limits twice, the model refuses, the picture takes over 45
+An issue never fails for its cover. A rate limit on the idea (the writer has often just used the minute's tokens) holds the issue for the
+next tick, three times at most. Otherwise it doesn't wait: when the idea doesn't fit the limits twice, the model refuses, the picture takes over 45
 seconds, the day's AI requests are used up, or the server has no R2 bucket or Workers AI (most self-hosted servers), the issue has its
 plain card. The owner's email or the run's notes say so. When the route can't read or draw a cover it serves the plain card, then the
 newsletter's.

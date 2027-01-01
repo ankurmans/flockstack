@@ -349,6 +349,27 @@ describe("an illustrated cover (docs/COVERS-DESIGN.md)", () => {
 		assert.ok(delivery.issues[0].discoveryNotes.some(({ provider }) => provider === "cover"));
 	});
 
+	test("a rate limit on the idea holds the issue for the next tick, and gives up on the cover after three", async () => {
+		const limited = (times) => {
+			let left = times;
+			return (body) => (body.messages[0].content.startsWith("You are the art director") && left-- > 0 ? Response.json({ error: { message: "Rate limit reached" } }, { status: 429, headers: { "retry-after": "120" } }) : null);
+		};
+		for (const [times, ticks, covered] of [[1, 2, true], [9, 4, false]]) {
+			await m.BriefingRun.updateMany({ status: "running" }, { $set: { status: "failed" } }).setOptions({ crossAccount: true });
+			const answer = limited(times);
+			const world = makeWorld({ cover: IDEA, openai: answer, openrouter: answer });
+			const delivery = makeDelivery();
+			const { briefing } = await makeBriefing({ covers: true });
+			await tick({ world, delivery, ai });
+			assert.equal(delivery.issues.length, 0, "held, not delivered without a cover");
+			for (let later = 1; later < ticks; later += 1) await tick({ world, delivery, ai, now: new Date(NOW.getTime() + later * 10 * 60_000) });
+			const run = await runOf(briefing);
+			assert.equal(delivery.issues.length, 1, run.error);
+			assert.equal(Boolean(delivery.issues[0].cover), covered);
+			assert.equal(coverCalls(world).length, ticks);
+		}
+	});
+
 	test("covers off asks for nothing", async () => {
 		const world = makeWorld({ cover: IDEA });
 		const delivery = makeDelivery();
