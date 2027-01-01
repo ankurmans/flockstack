@@ -80,6 +80,7 @@ describe("old news without a date, and pages that are not stories", () => {
 			[
 				{ url: "https://news.example.com/insurance?page=11", title: "Insurance news" },
 				{ url: "https://news.example.com/tag/cyber", title: "Cyber" },
+				{ url: "https://news.example.com/", title: "Insurance news" },
 				{ url: "https://news.example.com/a", title: "5. Oregon high court struck down immunity" },
 				{ url: "https://news.example.com/b", title: "Cyber insurance: the year in review" },
 				{ url: "https://news.example.com/-/20260430-rate-changes", title: "Rate changes" },
@@ -89,6 +90,16 @@ describe("old news without a date, and pages that are not stories", () => {
 		);
 		const fresh = await dedupe.dedupeItems({ items, seen: async () => new Set(), since: "2026-12-31T18:00:00Z" });
 		assert.deepEqual(fresh.map(({ url }) => url).sort(), ["https://news.example.com/2026/12/31/story", "https://news.example.com/?p=123"].sort());
+	});
+
+	test("a section page is a list of stories: a site page with many links and no article data", () => {
+		const links = Array.from({ length: 30 }, (_, i) => `<p><a href="/story-${i}">Headline number ${i} about insurance</a></p>`).join("");
+		const read = (head, body = links) => readable.readablePage(`<html><head>${head}</head><body><article>${body}</article></body></html>`, "https://news.example.com/commercial-lines/").isList;
+		assert.equal(read('<meta property="og:type" content="website">'), true);
+		assert.equal(read('<meta property="og:type" content="article">'), false);
+		assert.equal(read('<meta property="og:type" content="website"><script type="application/ld+json">{"@type":"NewsArticle"}</script>'), false);
+		assert.equal(read('<meta property="og:type" content="website">', "<p>One story.</p>"), false);
+		assert.equal(read(""), false);
 	});
 
 	test("a page with no date tag takes its structured data's date, then its address's", () => {
