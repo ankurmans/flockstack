@@ -75,7 +75,10 @@ describe("the preference center", () => {
 		assert.equal((await t.m.Contact.findOne({ accountId: user.accountId, _id: contacts[1].id }).lean()).fields.first_name, undefined);
 	});
 
-	test("are linked from the footer when the newsletter turns it on, and from {{preferences_url}} in a body", async () => {
+	test("are linked from the footer when the newsletter turns it on, and from {{preferences_url}} in a body", async (context) => {
+		// The link carries the second it was made, so the clock stands still while links are compared.
+		const now = Date.now();
+		context.mock.method(Date, "now", () => now);
 		const { user, contacts, newsletter } = await setup("prefs-links@example.com");
 		const campaign = { _id: contacts[0].id, format: "rich", subject: "Issue", html: '<p>Hi <a href="{{preferences_url}}">your preferences</a></p>' };
 		const contact = { _id: contacts[0].id, email: contacts[0].email };
