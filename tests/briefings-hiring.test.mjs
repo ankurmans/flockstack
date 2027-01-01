@@ -9,6 +9,11 @@ const job = (title, days, id = title) => ({ title, location: "Chicago, IL", url:
 const answer = (body, status = 200) => ({ status, text: JSON.stringify(body) });
 
 describe("hiring", () => {
+	test("a carrier's consulting director is a senior underwriter, not a leader", () => {
+		assert.equal(roleOf("Underwriting Consulting Director (Surety)").leader, false);
+		assert.equal(roleOf("VP, Surety Underwriting").leader, true);
+	});
+
 	test("only the four boards' own hosts are boards", () => {
 		assert.deepEqual(parseBoard("https://travelers.wd5.myworkdayjobs.com/en-US/External"), { kind: "workday", host: "travelers.wd5.myworkdayjobs.com", listings: ["https://travelers.wd5.myworkdayjobs.com/External?q=underwriter", "https://travelers.wd5.myworkdayjobs.com/External?q=underwriting%20director"] });
 		assert.deepEqual(parseBoard("https://job-boards.greenhouse.io/coalition/jobs/1"), { kind: "greenhouse", slug: "coalition" });
