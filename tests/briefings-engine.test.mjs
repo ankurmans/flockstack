@@ -1478,16 +1478,26 @@ describe("sections", () => {
 	test("a hiring section is written from the job boards: no model call, in its place in the issue, and remembered", async () => {
 		const posted = (title) => ({ title, location: "Chicago, IL", jobUrl: `https://jobs.ashbyhq.com/acme/${encodeURIComponent(title)}`, publishedAt: new Date(NOW - 24 * 60 * 60_000).toISOString() });
 		const sections = [...SECTIONS, { id: "hiring", title: "Hiring", format: "hiring", maxItems: 3, budgetShare: 0, priority: 5, purpose: "" }];
-		const world = makeWorld({ pages: sectionPages });
+		const LISTING = "https://globex.wd1.myworkdayjobs.com/Careers?q=underwriter";
+		const role = (title, id) => `* ### ${title}\n\n  **locations**:   Boston\n\n  **posted on**:   Posted 2 Days Ago\n\n  + ${id}`;
+		const asked = [];
+		const tinyfish = ({ body }) => {
+			asked.push(body);
+			return Response.json({ results: [{ url: LISTING, text: [role("VP, Marine Underwriting", "R-1001"), ""].join("\n"), links: ["https://globex.wd1.myworkdayjobs.com/en-US/Careers/job/Boston/VP--Marine-Underwriting_R-1001?q=underwriter"] }] });
+		};
+		const world = makeWorld({ pages: sectionPages, tinyfish });
 		const fetchImpl = async (input, init) => (String(input?.url ?? input).startsWith("https://api.ashbyhq.com/") ? Response.json({ jobs: [posted("Surety Underwriter"), posted("Senior Surety Underwriter")] }) : world.fetchImpl(input, init));
-		const { briefing } = await makeBriefing({ sections, discovery: { jobBoards: [{ company: "Acme", url: "https://jobs.ashbyhq.com/acme" }] } });
+		const jobBoards = [{ company: "Acme", url: "https://jobs.ashbyhq.com/acme" }, { company: "Globex", url: "https://globex.wd1.myworkdayjobs.com/Careers" }];
+		const { briefing } = await makeBriefing({ sections, discovery: (ids) => ({ searchKeyId: ids.tinyfish, jobBoards }) });
 		const delivery = makeDelivery();
 		await tick({ world: { ...world, fetchImpl }, delivery, items: ITEMS });
 		const run = await runOf(briefing);
 		assert.equal(run.status, "drafted", run.error);
 		const { markdown } = delivery.issues[0];
-		assert.match(markdown, /## Hiring\n\n- \*\*Acme\*\* posted 2 new surety roles, among them .+\(\[jobs\.ashbyhq\.com\]/);
-		assert.deepEqual(run.sections.find(({ id }) => id === "hiring") && [run.sections.at(-1).status, run.sections.at(-1).items], ["written", 1]);
+		assert.match(markdown, /## Hiring\n\n- \*\*Globex\*\* is hiring a marine leader: VP, Marine Underwriting, based in Boston .+\n- \*\*Acme\*\* is hiring for 2 surety roles, among them .+\(\[jobs\.ashbyhq\.com\]/);
+		assert.deepEqual(asked, [{ urls: [LISTING], format: "markdown", links: true, ttl: 0 }], "the Workday list is read live through the search key");
+		assert.ok(!world.requests.some(({ url }) => url === LISTING), "and never opened by the engine itself");
+		assert.deepEqual(run.sections.find(({ id }) => id === "hiring") && [run.sections.at(-1).status, run.sections.at(-1).items], ["written", 2]);
 		assert.ok(!run.checks.some(({ id, status }) => id.startsWith("hiring/") && status !== "pass"), JSON.stringify(run.checks));
 		const assignment = world.requests.find(({ url, body }) => url.endsWith("/systemone") && Object.values(body.questions).some(({ type }) => type === "choice"));
 		assert.ok(!("hiring" in Object.values(assignment.body.questions)[0].criteria), "no news story is sorted into it");

@@ -6,11 +6,11 @@ import { hiringMoves, parseBoard, readBoard, recentRoles, roleOf, writeHiringSec
 const now = new Date("2027-01-04T10:30:00Z");
 const ago = (days) => new Date(now - days * 24 * 60 * 60_000).toISOString();
 const job = (title, days, id = title) => ({ title, location: "Chicago, IL", url: `https://jobs.ashbyhq.com/acme/${encodeURIComponent(id)}`, postedAt: ago(days) });
-const answer = (body, ok = true) => ({ ok, status: ok ? 200 : 429, json: async () => body });
+const answer = (body, status = 200) => ({ status, text: JSON.stringify(body) });
 
 describe("hiring", () => {
 	test("only the four boards' own hosts are boards", () => {
-		assert.deepEqual(parseBoard("https://travelers.wd5.myworkdayjobs.com/en-US/External"), { kind: "workday", host: "travelers.wd5.myworkdayjobs.com", tenant: "travelers", site: "External" });
+		assert.deepEqual(parseBoard("https://travelers.wd5.myworkdayjobs.com/en-US/External"), { kind: "workday", host: "travelers.wd5.myworkdayjobs.com", listing: "https://travelers.wd5.myworkdayjobs.com/External?q=underwriter" });
 		assert.deepEqual(parseBoard("https://job-boards.greenhouse.io/coalition/jobs/1"), { kind: "greenhouse", slug: "coalition" });
 		assert.equal(parseBoard("https://jobs.ashbyhq.com.evil.example/acme"), null);
 		assert.equal(parseBoard("http://jobs.lever.co/acme"), null);
@@ -37,28 +37,36 @@ describe("hiring", () => {
 		assert.deepEqual(await hiringMoves(roles, { seen: ran, max: 5 }), []);
 	});
 
-	test("a Workday board is paged, and its ages in words become dates", async () => {
+	test("a Workday list is read through the fetch: titles from the page or the address, ages in words as dates", async () => {
+		const host = "https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/Atlanta-GA";
+		const text = [
+			"3 JOBS FOUND\n",
+			"* ### Underwriting Director (Surety)\n\n  **locations**:   Atlanta, GA, USA\n\n  **posted on**:   Posted 2 Days Ago\n\n  + R-8573",
+			"* **locations**:   3 Locations\n\n  **posted on**:   Posted Yesterday\n\n  + R2627971\n  + 1",
+			"* ### Marine Underwriter\n\n  **locations**:   London\n\n  **posted on**:   Posted 30+ Days Ago\n\n  + R-1000\n\n1 - 3 of 3 jobs",
+		].join("\n");
+		const links = [`${host}/Underwriting-Director--Surety-_R-8573?q=underwriter`, `${host}/Underwriter--Wholesale-Property---Navigators_R2627971?q=underwriter`, `${host}/Marine-Underwriter_R-1000-1?q=underwriter`, "https://elsewhere.example/job/x_R-8573"];
 		const asked = [];
-		const fetchImpl = async (url, init) => {
-			const { offset } = JSON.parse(init.body);
-			asked.push(offset);
-			return answer({ total: offset ? 0 : 21, jobPostings: [{ title: offset ? "Marine Underwriter" : "Cargo Underwriter", postedOn: offset ? "Posted 30+ Days Ago" : "Posted Yesterday", locationsText: "2 Locations", externalPath: `/job/x_${offset}` }] });
-		};
-		const postings = await readBoard(parseBoard("https://acme.wd1.myworkdayjobs.com/Careers"), { fetchImpl, now, sleep: async () => {} });
-		assert.deepEqual(asked, [0, 20]);
-		assert.equal(postings[0].url, "https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/x_0");
-		assert.deepEqual((await recentRoles("Acme", postings, now)).map(({ title, location }) => [title, location]), [["Cargo Underwriter", ""]]);
+		const open = async (url) => (asked.push(url), { text, links });
+		const board = parseBoard("https://acme.wd1.myworkdayjobs.com/Careers");
+		const roles = await recentRoles("Acme", await readBoard(board, { open, now }), now);
+		assert.deepEqual(asked, ["https://acme.wd1.myworkdayjobs.com/Careers?q=underwriter"]);
+		assert.deepEqual(roles.map(({ title, location, url }) => [title, location, url]), [
+			["Underwriting Director (Surety)", "Atlanta, GA, USA", `${host}/Underwriting-Director--Surety-_R-8573`],
+			["Underwriter, Wholesale Property - Navigators", "", `${host}/Underwriter--Wholesale-Property---Navigators_R2627971`],
+		]);
+		await assert.rejects(readBoard(board, { open: async () => null, now }), /couldn't be read/);
 	});
 
 	test("the section is written from the boards, one a pass, and passes the checks; a board that fails is left out", async () => {
-		const fetchImpl = async (url) => (url.includes("/acme") ? answer({ jobs: [job("Surety Underwriter II", 1), job("Surety Underwriter III", 1)].map(({ title, location, url: jobUrl, postedAt }) => ({ title, location, jobUrl, publishedAt: postedAt })) }) : answer({}, false));
+		const api = async (url) => (url.includes("/acme") ? answer({ jobs: [job("Surety Underwriter II", 1), job("Surety Underwriter III", 1)].map(({ title, location, url: jobUrl, postedAt }) => ({ title, location, jobUrl, publishedAt: postedAt })) }) : answer({}, 429));
 		const work = {};
 		let n = 4;
-		const args = { section: { id: "hiring", maxItems: 5 }, boards: [{ company: "Acme", url: "https://jobs.ashbyhq.com/acme" }, { company: "Down", url: "https://jobs.ashbyhq.com/down" }], work, seen: async () => new Set(), fetchImpl, now, sleep: async () => {}, nextN: () => (n += 1) };
+		const args = { section: { id: "hiring", maxItems: 5 }, boards: [{ company: "Acme", url: "https://jobs.ashbyhq.com/acme" }, { company: "Down", url: "https://jobs.ashbyhq.com/down" }], work, seen: async () => new Set(), api, now, nextN: () => (n += 1) };
 		assert.equal(await writeHiringSection(args), null);
 		assert.equal(await writeHiringSection(args), null);
 		const { records, markdown, problems } = await writeHiringSection(args);
-		assert.equal(markdown, "- **Acme** posted 2 new surety roles, among them Surety Underwriter II and Surety Underwriter III [5]");
+		assert.equal(markdown, "- **Acme** is hiring for 2 surety roles, among them Surety Underwriter II and Surety Underwriter III [5]");
 		assert.deepEqual(problems, ["Down: The job board answered 429"]);
 		assert.deepEqual(faultyParagraphs(markdown, records), {});
 		assert.equal(finishedChecks(markdown).some(({ status }) => status === "blocker"), false);
