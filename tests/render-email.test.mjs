@@ -134,3 +134,11 @@ test("in the text part, sources cited in brackets become numbers listed once at 
 	assert.ok(text.includes("our site (https://example.com)"), "a link in a sentence reads as before");
 	assert.ok(text.indexOf("Sources:") < text.indexOf("Unsubscribe:"), "the sources come before the footer");
 });
+
+test("email headings are sized for a phone and lists and margins leave the text room", () => {
+	const { html } = renderEmail({ markdown: "## Roundup\n\n- One item", newsletter });
+	assert.match(html, /\.body h2 \{ font-size: 20px; \}/);
+	assert.match(html, /\.body ul \{ padding-left: 20px; \}/);
+	assert.match(html, /@media \(max-width: 620px\) \{ \.outer \{ padding-left: 12px !important; padding-right: 12px !important; \} \}/);
+	assert.match(html, /<td class="outer"/);
+});
