@@ -33,7 +33,7 @@ function readSections(values) {
 				id,
 				title: String(section.title),
 				purpose: String(section.purpose ?? ""),
-				format: ["sentences", "hiring"].includes(section.format) ? section.format : "one-liners",
+				format: ["sentences", "hiring", "filings"].includes(section.format) ? section.format : "one-liners",
 				maxItems: Number(section.maxItems),
 				budgetShare: optional(section.budgetShare),
 				priority: optional(section.priority),

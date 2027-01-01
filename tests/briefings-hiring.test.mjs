@@ -77,6 +77,6 @@ describe("hiring", () => {
 		assert.deepEqual(problems, ["Down: The job board answered 429"]);
 		assert.deepEqual(faultyParagraphs(markdown, records), {});
 		assert.equal(finishedChecks(markdown).some(({ status }) => status === "blocker"), false);
-		assert.equal(work.hiringSeen.length, 3);
+		assert.equal(work.codeSeen.length, 3);
 	});
 });

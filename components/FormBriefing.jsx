@@ -286,6 +286,7 @@ export default function FormBriefing({ newsletterId, briefing, keys, languages, 
 									<option value="one-liners">One-liners</option>
 									<option value="sentences">Sentences</option>
 									<option value="hiring">Job postings</option>
+									<option value="filings">SEC raise filings</option>
 								</select>
 								<Button type="button" variant="ghost" size="icon" aria-label="Move up" disabled={index === 0} onClick={() => moveSection(index, -1)}>
 									<ArrowUp />
