@@ -74,6 +74,33 @@ describe("addresses", () => {
 	});
 });
 
+describe("old news without a date, and pages that are not stories", () => {
+	test("list pages and countdown recaps are left out, and a date in the address counts", async () => {
+		const items = await Promise.all(
+			[
+				{ url: "https://news.example.com/insurance?page=11", title: "Insurance news" },
+				{ url: "https://news.example.com/tag/cyber", title: "Cyber" },
+				{ url: "https://news.example.com/a", title: "5. Oregon high court struck down immunity" },
+				{ url: "https://news.example.com/b", title: "Cyber insurance: the year in review" },
+				{ url: "https://news.example.com/-/20260430-rate-changes", title: "Rate changes" },
+				{ url: "https://news.example.com/2026/12/31/story", title: "Rate rises 7%" },
+				{ url: "https://news.example.com/?p=123", title: "Acme raises $5 million" },
+			].map(dedupe.toItem)
+		);
+		const fresh = await dedupe.dedupeItems({ items, seen: async () => new Set(), since: "2026-12-31T18:00:00Z" });
+		assert.deepEqual(fresh.map(({ url }) => url).sort(), ["https://news.example.com/2026/12/31/story", "https://news.example.com/?p=123"].sort());
+	});
+
+	test("a page with no date tag takes its structured data's date, then its address's", () => {
+		const at = (head, address = "https://news.example.com/story") => readable.readablePage(`<html><head>${head}</head><body><p>Text</p></body></html>`, address).publishedAt;
+		assert.equal(at('<script type="application/ld+json">{"datePublished":"2026-04-30T09:00:00Z"}</script>'), "2026-04-30T09:00:00.000Z");
+		assert.equal(at('<script type="application/ld+json">{"datePublished":"2026-04-30"}</script>'), "2026-04-30T23:59:59.000Z");
+		assert.equal(at("", "https://news.example.com/2026/04/30/story"), "2026-04-30T23:59:59.000Z");
+		assert.equal(at('<meta property="article:published_time" content="2026-05-01T00:00:00Z">', "https://news.example.com/2026/04/30/story"), "2026-05-01T00:00:00.000Z");
+		assert.equal(at(""), null);
+	});
+});
+
 describe("robots.txt", () => {
 	const file = ["User-agent: *", "Disallow: /", "", "User-agent: Googlebot", "User-agent: FlockStack", "Disallow: /private", "Allow: /private/press", "Disallow: /*.pdf$", "Disallow:"].join("\n");
 
