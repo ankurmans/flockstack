@@ -1483,7 +1483,7 @@ describe("sections", () => {
 		const asked = [];
 		const tinyfish = ({ body }) => {
 			asked.push(body);
-			return Response.json({ results: [{ url: LISTING, text: [role("VP, Marine Underwriting", "R-1001"), ""].join("\n"), links: ["https://globex.wd1.myworkdayjobs.com/en-US/Careers/job/Boston/VP--Marine-Underwriting_R-1001?q=underwriter"] }] });
+			return Response.json({ results: [{ url: body.urls[0], text: [role("VP, Marine Underwriting", "R-1001"), ""].join("\n"), links: ["https://globex.wd1.myworkdayjobs.com/en-US/Careers/job/Boston/VP--Marine-Underwriting_R-1001?q=underwriter"] }] });
 		};
 		const world = makeWorld({ pages: sectionPages, tinyfish });
 		const fetchImpl = async (input, init) => (String(input?.url ?? input).startsWith("https://api.ashbyhq.com/") ? Response.json({ jobs: [posted("Surety Underwriter"), posted("Senior Surety Underwriter")] }) : world.fetchImpl(input, init));
@@ -1495,8 +1495,8 @@ describe("sections", () => {
 		assert.equal(run.status, "drafted", run.error);
 		const { markdown } = delivery.issues[0];
 		assert.match(markdown, /## Hiring\n\n- \*\*Globex\*\* is hiring a marine leader: VP, Marine Underwriting, based in Boston .+\n- \*\*Acme\*\* is hiring for 2 surety roles, among them .+\(\[jobs\.ashbyhq\.com\]/);
-		assert.deepEqual(asked, [{ urls: [LISTING], format: "markdown", links: true, ttl: 0 }], "the Workday list is read live through the search key");
-		assert.ok(!world.requests.some(({ url }) => url === LISTING), "and never opened by the engine itself");
+		assert.deepEqual(asked, [LISTING, "https://globex.wd1.myworkdayjobs.com/Careers?q=underwriting%20director"].map((url) => ({ urls: [url], format: "markdown", links: true, ttl: 0 })), "the Workday list is read live through the search key");
+		assert.ok(!world.requests.some(({ url }) => url.startsWith("https://globex.wd1.myworkdayjobs.com/Careers")), "and never opened by the engine itself");
 		assert.deepEqual(run.sections.find(({ id }) => id === "hiring") && [run.sections.at(-1).status, run.sections.at(-1).items], ["written", 2]);
 		assert.ok(!run.checks.some(({ id, status }) => id.startsWith("hiring/") && status !== "pass"), JSON.stringify(run.checks));
 		const assignment = world.requests.find(({ url, body }) => url.endsWith("/systemone") && Object.values(body.questions).some(({ type }) => type === "choice"));

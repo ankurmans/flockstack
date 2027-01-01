@@ -10,7 +10,7 @@ const answer = (body, status = 200) => ({ status, text: JSON.stringify(body) });
 
 describe("hiring", () => {
 	test("only the four boards' own hosts are boards", () => {
-		assert.deepEqual(parseBoard("https://travelers.wd5.myworkdayjobs.com/en-US/External"), { kind: "workday", host: "travelers.wd5.myworkdayjobs.com", listing: "https://travelers.wd5.myworkdayjobs.com/External?q=underwriter" });
+		assert.deepEqual(parseBoard("https://travelers.wd5.myworkdayjobs.com/en-US/External"), { kind: "workday", host: "travelers.wd5.myworkdayjobs.com", listings: ["https://travelers.wd5.myworkdayjobs.com/External?q=underwriter", "https://travelers.wd5.myworkdayjobs.com/External?q=underwriting%20director"] });
 		assert.deepEqual(parseBoard("https://job-boards.greenhouse.io/coalition/jobs/1"), { kind: "greenhouse", slug: "coalition" });
 		assert.equal(parseBoard("https://jobs.ashbyhq.com.evil.example/acme"), null);
 		assert.equal(parseBoard("http://jobs.lever.co/acme"), null);
@@ -43,17 +43,19 @@ describe("hiring", () => {
 			"3 JOBS FOUND\n",
 			"* ### Underwriting Director (Surety)\n\n  **locations**:   Atlanta, GA, USA\n\n  **posted on**:   Posted 2 Days Ago\n\n  + R-8573",
 			"* **locations**:   3 Locations\n\n  **posted on**:   Posted Yesterday\n\n  + R2627971\n  + 1",
+			"* ### Program Underwriter\n\n  **locations**:   Chicago\n\n  **posted on**:   Posted Today\n\n  + JR26-5803",
 			"* ### Marine Underwriter\n\n  **locations**:   London\n\n  **posted on**:   Posted 30+ Days Ago\n\n  + R-1000\n\n1 - 3 of 3 jobs",
 		].join("\n");
-		const links = [`${host}/Underwriting-Director--Surety-_R-8573?q=underwriter`, `${host}/Underwriter--Wholesale-Property---Navigators_R2627971?q=underwriter`, `${host}/Marine-Underwriter_R-1000-1?q=underwriter`, "https://elsewhere.example/job/x_R-8573"];
+		const links = [`${host}/Underwriting-Director--Surety-_R-8573?q=underwriter`, `${host}/Underwriter--Wholesale-Property---Navigators_R2627971?q=underwriter`, `${host}/Marine-Underwriter_R-1000-1?q=underwriter`, `${host}/Program-Underwriter_JR26-5803?q=underwriter`, "https://elsewhere.example/job/x_R-8573"];
 		const asked = [];
 		const open = async (url) => (asked.push(url), { text, links });
 		const board = parseBoard("https://acme.wd1.myworkdayjobs.com/Careers");
 		const roles = await recentRoles("Acme", await readBoard(board, { open, now }), now);
-		assert.deepEqual(asked, ["https://acme.wd1.myworkdayjobs.com/Careers?q=underwriter"]);
+		assert.deepEqual(asked, ["https://acme.wd1.myworkdayjobs.com/Careers?q=underwriter", "https://acme.wd1.myworkdayjobs.com/Careers?q=underwriting%20director"]);
 		assert.deepEqual(roles.map(({ title, location, url }) => [title, location, url]), [
 			["Underwriting Director (Surety)", "Atlanta, GA, USA", `${host}/Underwriting-Director--Surety-_R-8573`],
 			["Underwriter, Wholesale Property - Navigators", "", `${host}/Underwriter--Wholesale-Property---Navigators_R2627971`],
+			["Program Underwriter", "Chicago", `${host}/Program-Underwriter_JR26-5803`],
 		]);
 		await assert.rejects(readBoard(board, { open: async () => null, now }), /couldn't be read/);
 	});
