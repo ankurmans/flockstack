@@ -391,6 +391,22 @@ describe("sending by itself, as the engine hands a run to delivery", () => {
 		return delivery;
 	}
 
+	test("an address already recorded does not keep the run from finishing", async () => {
+		const world = makeWorld();
+		const { briefing } = await makeBriefing({ reviewMode: "send_if_checks_pass" });
+		const scope = { accountId: briefing.accountId, briefingId: briefing._id };
+		// Delivery records one of the run's own addresses first, as a filing or a job opening seen before would be.
+		const delivery = deliveryAnswering(async (payload) => {
+			const run = await m.BriefingRun.findOne({ ...scope, _id: payload.runId }).lean();
+			await m.BriefingSeen.create({ ...scope, urlHash: run.work.seenHashes[0], firstSeenAt: NOW });
+			return { campaignId: CAMPAIGN_ID, status: "sent" };
+		});
+		await tick({ world, delivery, ai });
+		const run = await runOf(briefing);
+		assert.equal(run.status, "sent", run.error);
+		assert.equal(await m.BriefingSeen.countDocuments(scope), 8, "the others are still recorded");
+	});
+
 	test("a clean run in send mode reaches delivery with no held reason, and a delivery that sent finishes it as sent", async () => {
 		const world = makeWorld();
 		const delivery = deliveryAnswering(() => ({ campaignId: CAMPAIGN_ID, status: "sent" }));
