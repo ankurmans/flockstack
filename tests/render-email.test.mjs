@@ -12,7 +12,7 @@ test("markdown emails get a footer with the unsubscribe placeholder and address"
 		previewText: "Preview",
 		newsletter,
 	});
-	assert.match(html, /<h1>Hello<\/h1>/);
+	assert.match(html, /<h1 style="font-size:24px;[^"]*">Hello<\/h1>/);
 	assert.ok(html.includes(UNSUBSCRIBE_PLACEHOLDER));
 	assert.ok(html.includes("1 Main St, Paris"));
 	assert.ok(text.includes("link (https://example.com)"));
@@ -139,6 +139,9 @@ test("email headings are sized for a phone and lists and margins leave the text 
 	const { html } = renderEmail({ markdown: "## Roundup\n\n- One item", newsletter });
 	assert.match(html, /\.body h2 \{ font-size: 20px; \}/);
 	assert.match(html, /\.body ul \{ padding-left: 20px; \}/);
-	assert.match(html, /@media \(max-width: 620px\) \{ \.outer \{ padding-left: 12px !important; padding-right: 12px !important; \} \}/);
-	assert.match(html, /<td class="outer"/);
+	assert.match(html, /<td align="center" style="padding:32px 12px;">/);
+	// An app that drops <style> still gets the sizes: they are on the elements.
+	const dropped = html.replace(/<style>[\s\S]*?<\/style>/, "");
+	assert.match(dropped, /<h2 style="font-size:20px;/);
+	assert.match(dropped, /<ul style="margin:0 0 16px;padding-left:20px;"/);
 });
