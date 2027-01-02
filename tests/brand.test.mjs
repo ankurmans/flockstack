@@ -108,7 +108,7 @@ describe("an email in a newsletter's brand", () => {
 	test("sets the pair's fonts on the text and on the headings, and only fonts every device has", () => {
 		const { html } = renderEmail({ ...ISSUE, newsletter: NEWSLETTER });
 		assert.ok(html.includes(`max-width:600px;font-family:${FONT_PAIRS.editorial.body};`), "body text");
-		assert.ok(html.includes(`<h2 style="font-family:${FONT_PAIRS.editorial.heading};color:#09090b;">Heading</h2>`), "a heading carries its font inline");
+		assert.ok(html.includes(`<h2 style="font-size:20px;line-height:1.3;margin:32px 0 12px;font-family:${FONT_PAIRS.editorial.heading};color:#09090b;">Heading</h2>`), "a heading carries its font inline");
 		assert.match(html, /\.body h1, \.body h2, \.body h3 \{ font-family: Georgia,/);
 		for (const id of FONT_PAIR_IDS) {
 			const out = renderEmail({ ...ISSUE, newsletter: { ...NEWSLETTER, brand: { fontPair: id } } }).html;
@@ -126,7 +126,7 @@ describe("an email in a newsletter's brand", () => {
 		const newsletter = { ...NEWSLETTER, brand: { fontPair: "helvetica" } };
 		const { html } = renderEmail({ ...ISSUE, newsletter });
 		assert.ok(html.includes("max-width:600px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"), "body text");
-		assert.ok(html.includes("<h2 style=\"font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#09090b;\">Heading</h2>"), "a heading carries its font inline");
+		assert.ok(html.includes("<h2 style=\"font-size:20px;line-height:1.3;margin:32px 0 12px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#09090b;\">Heading</h2>"), "a heading carries its font inline");
 		assert.match(html, /\.body h1, \.body h2, \.body h3 \{ font-family: 'Helvetica Neue',Helvetica,Arial,sans-serif;/);
 		assert.equal(getBrand(newsletter).isCustom, true, "a chosen pair styles the email's headings itself");
 		assert.equal(getBrand(newsletter).linkOnLight, getBrand({ ...newsletter, brand: { fontPair: "serif" } }).linkOnLight, "the pair never changes a color");
